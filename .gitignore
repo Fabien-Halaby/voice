@@ -1,0 +1,10 @@
+.env
+*.env
+node_modules/
+venv/
+__pycache__/
+*.pyc
+.expo/
+dist/
+build/
+go1.23.5.linux-amd64.tar.gz
