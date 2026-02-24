@@ -46,11 +46,10 @@ class AgentRepository:
             )
 
     async def find_by_room(self, room_name: str) -> AgentConfig | None:
-        """Récupère l'agent lié à un appel via la room LiveKit"""
         query = """
             SELECT a.id, a.company_id, a.name, a.voice_gender, a.language,
-                   a.personality, a.greeting, COALESCE(a.farewell, ''),
-                   a.knowledge_base, a.slug
+                a.personality, a.greeting, COALESCE(a.farewell, '') AS farewell,
+                a.knowledge_base, a.slug
             FROM agents a
             INNER JOIN calls c ON c.agent_id = a.id
             WHERE c.livekit_room = $1
