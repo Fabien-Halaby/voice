@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"log"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -35,10 +36,10 @@ func (r *AgentRepo) Create(agent *domain.Agent) (*domain.Agent, error) {
 	query := `
 		INSERT INTO agents
 			(id, company_id, name, voice_gender, language, personality,
-			 greeting, farewell, knowledge_base, is_active, slug)
+			greeting, farewell, knowledge_base, is_active, slug)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
 		RETURNING id, company_id, name, voice_gender, language, personality,
-		          greeting, COALESCE(farewell,''), knowledge_base, is_active, slug
+		    greeting, COALESCE(farewell,''), knowledge_base, is_active, slug
 	`
 
 	var row agentRow
@@ -54,6 +55,8 @@ func (r *AgentRepo) Create(agent *domain.Agent) (*domain.Agent, error) {
 	)
 
 	if err != nil {
+		log.Printf("❌ Erreur création agent: %v", err)
+		log.Printf("❌ Agent data: %+v", agent)
 		return nil, domain.ErrInternal
 	}
 

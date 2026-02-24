@@ -3,28 +3,32 @@ package delivery
 import (
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"voicedesk-api/internal/delivery/handler"
 	"voicedesk-api/internal/delivery/middleware"
 )
 
 type Router struct {
-	authHandler *handler.AuthHandler
+	authHandler    *handler.AuthHandler
+	agentHandler   *handler.AgentHandler
+	callHandler    *handler.CallHandler
 	companyHandler *handler.CompanyHandler
-	agentHandler *handler.AgentHandler
-	callHandler  *handler.CallHandler
+	db             *pgxpool.Pool
 }
 
 func NewRouter(
-	authH *handler.AuthHandler,
+	authH    *handler.AuthHandler,
 	companyH *handler.CompanyHandler,
-	agentH *handler.AgentHandler,
-	callH *handler.CallHandler,
+	agentH   *handler.AgentHandler,
+	callH    *handler.CallHandler,
+	db       *pgxpool.Pool,
 ) *Router {
 	return &Router{
-		authHandler:  authH,
+		authHandler:    authH,
+		agentHandler:   agentH,
+		callHandler:    callH,
 		companyHandler: companyH,
-		agentHandler: agentH,
-		callHandler:  callH,
+		db:             db,
 	}
 }
 
@@ -37,20 +41,22 @@ func (r *Router) Setup() *gin.Engine {
 		AllowHeaders: []string{"Content-Type", "Authorization"},
 	}))
 
+	authMiddleware := middleware.NewAuthMiddleware(r.db)
+
 	engine.GET("/health", func(c *gin.Context) {
 		c.JSON(200, gin.H{"status": "ok", "service": "VoiceDesk API"})
 	})
 
 	api := engine.Group("/api/v1")
 
-	// Public
+	//! Public
 	api.POST("/auth/register", r.authHandler.Register)
 	api.POST("/auth/login", r.authHandler.Login)
 	api.GET("/agent/public/:slug", r.agentHandler.GetPublic)
 
-	// Protégé
+	//! Protégé
 	protected := api.Group("/")
-	protected.Use(middleware.AuthRequired())
+	protected.Use(authMiddleware.AuthRequired())
 	{
 		protected.POST("/company/setup", r.companyHandler.Setup)
 		protected.GET("/company/me", r.companyHandler.Get)

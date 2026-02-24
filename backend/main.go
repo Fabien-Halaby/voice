@@ -42,7 +42,7 @@ func main() {
 	callH  := handler.NewCallHandler(callUC)
 
 	//! Router
-	router := delivery.NewRouter(authH, companyH, agentH, callH)
+	router := delivery.NewRouter(authH, companyH, agentH, callH, db.Pool)
 	engine := router.Setup()
 
 	log.Printf("VoiceDesk API → http://localhost:%s", cfg.Port)
