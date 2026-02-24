@@ -7,4 +7,4 @@ __pycache__/
 .expo/
 dist/
 build/
-go1.23.5.linux-amd64.tar.gz
+backend/tmp/
