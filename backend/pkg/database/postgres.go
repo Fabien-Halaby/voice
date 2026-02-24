@@ -32,7 +32,7 @@ func NewPostgres(cfg *config.Config) (*DB, error) {
 		return nil, fmt.Errorf("impossible de contacter la DB: %w", err)
 	}
 
-	log.Println("✅ PostgreSQL connecté")
+	log.Println("PostgreSQL connecté")
 	return &DB{Pool: pool}, nil
 }
 

@@ -9,17 +9,20 @@ import (
 
 type Router struct {
 	authHandler *handler.AuthHandler
+	companyHandler *handler.CompanyHandler
 	agentHandler *handler.AgentHandler
 	callHandler  *handler.CallHandler
 }
 
 func NewRouter(
 	authH *handler.AuthHandler,
+	companyH *handler.CompanyHandler,
 	agentH *handler.AgentHandler,
 	callH *handler.CallHandler,
 ) *Router {
 	return &Router{
 		authHandler:  authH,
+		companyHandler: companyH,
 		agentHandler: agentH,
 		callHandler:  callH,
 	}
@@ -49,6 +52,9 @@ func (r *Router) Setup() *gin.Engine {
 	protected := api.Group("/")
 	protected.Use(middleware.AuthRequired())
 	{
+		protected.POST("/company/setup", r.companyHandler.Setup)
+		protected.GET("/company/me", r.companyHandler.Get)
+
 		protected.GET("/agent", r.agentHandler.Get)
 		protected.POST("/agent", r.agentHandler.Create)
 		protected.PUT("/agent/:id", r.agentHandler.Update)

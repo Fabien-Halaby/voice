@@ -32,7 +32,6 @@ type AuthOutput struct {
 }
 
 func (u *AuthUsecase) Register(input RegisterInput) (*AuthOutput, error) {
-	// Hasher le mot de passe
 	hash, err := bcrypt.GenerateFromPassword([]byte(input.Password), bcrypt.DefaultCost)
 	if err != nil {
 		return nil, domain.ErrInternal
@@ -75,6 +74,25 @@ func (u *AuthUsecase) Login(email, password string) (*AuthOutput, error) {
 
 	return &AuthOutput{Token: token, User: user}, nil
 }
+
+// ── Company ───────────────────────────────────────────
+
+func (u *AuthUsecase) SetupCompany(userID, name, sector, description string) (*domain.Company, error) {
+	company := &domain.Company{
+		ID:          uuid.New().String(),
+		UserID:      userID,
+		Name:        name,
+		Sector:      sector,
+		Description: description,
+	}
+	return u.userRepo.CreateCompany(company)
+}
+
+func (u *AuthUsecase) GetCompany(userID string) (*domain.Company, error) {
+	return u.userRepo.FindCompanyByUserID(userID)
+}
+
+// ── Company ───────────────────────────────────────────
 
 func generateJWT(userID, role string) (string, error) {
 	claims := jwt.MapClaims{

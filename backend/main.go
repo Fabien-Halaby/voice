@@ -37,11 +37,12 @@ func main() {
 
 	//! Handlers
 	authH  := handler.NewAuthHandler(authUC)
+    companyH := handler.NewCompanyHandler(authUC)
 	agentH := handler.NewAgentHandler(agentUC)
 	callH  := handler.NewCallHandler(callUC)
 
 	//! Router
-	router := delivery.NewRouter(authH, agentH, callH)
+	router := delivery.NewRouter(authH, companyH, agentH, callH)
 	engine := router.Setup()
 
 	log.Printf("VoiceDesk API → http://localhost:%s", cfg.Port)

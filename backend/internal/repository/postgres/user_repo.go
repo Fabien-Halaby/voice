@@ -101,6 +101,7 @@ func (r *UserRepo) FindByID(id string) (*domain.User, error) {
 	return rowToUser(row), nil
 }
 
+// ── Company ───────────────────────────────────────────
 func (r *UserRepo) CreateCompany(company *domain.Company) (*domain.Company, error) {
 	query := `
 		INSERT INTO companies (id, user_id, name, sector, description)

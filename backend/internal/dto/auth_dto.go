@@ -38,3 +38,28 @@ func ToUserResponse(u *domain.User) *UserResponse {
 		Role:     u.Role,
 	}
 }
+
+
+// ── Company ───────────────────────────────────────────
+
+type SetupCompanyRequest struct {
+	Name        string `json:"name"        binding:"required"`
+	Sector      string `json:"sector"`
+	Description string `json:"description"`
+}
+
+type CompanyResponse struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Sector      string `json:"sector"`
+	Description string `json:"description"`
+}
+
+func ToCompanyResponse(c *domain.Company) *CompanyResponse {
+	return &CompanyResponse{
+		ID:          c.ID,
+		Name:        c.Name,
+		Sector:      c.Sector,
+		Description: c.Description,
+	}
+}
