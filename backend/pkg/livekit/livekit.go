@@ -1,0 +1,53 @@
+package livekit
+
+import (
+	"os"
+	"time"
+
+	"github.com/livekit/protocol/auth"
+)
+
+type Service struct {
+	apiKey    string
+	apiSecret string
+	url       string
+}
+
+func NewService(apiKey, apiSecret, url string) *Service {
+	return &Service{
+		apiKey:    apiKey,
+		apiSecret: apiSecret,
+		url:       url,
+	}
+}
+
+func (s *Service) GenerateToken(roomName, userID string) (string, error) {
+	at := auth.NewAccessToken(s.apiKey, s.apiSecret)
+	grant := &auth.VideoGrant{
+		RoomJoin: true,
+		Room:     roomName,
+	}
+	at.SetVideoGrant(grant).
+		SetIdentity(userID).
+		SetValidFor(2 * time.Hour)
+
+	return at.ToJWT()
+}
+
+func (s *Service) GenerateAgentToken(roomName string) (string, error) {
+	at := auth.NewAccessToken(s.apiKey, s.apiSecret)
+	grant := &auth.VideoGrant{
+		RoomJoin:             true,
+		Room:                 roomName,
+		RoomCreate:           true,
+	}
+	at.SetVideoGrant(grant).
+		SetIdentity("voicedesk-agent").
+		SetValidFor(2 * time.Hour)
+
+	return at.ToJWT()
+}
+
+func (s *Service) URL() string {
+	return os.Getenv("LIVEKIT_URL")
+}

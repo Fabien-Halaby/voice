@@ -1,35 +1,51 @@
 package main
 
 import (
-    "log"
-    "os"
+	"log"
 
-    "github.com/gin-contrib/cors"
-    "github.com/gin-gonic/gin"
-    "github.com/joho/godotenv"
-    "voicedesk-api/routes"
+	"voicedesk-api/internal/delivery"
+	"voicedesk-api/internal/delivery/handler"
+	"voicedesk-api/internal/repository/postgres"
+	"voicedesk-api/internal/usecase"
+	"voicedesk-api/pkg/config"
+	"voicedesk-api/pkg/database"
+	livekitsvc "voicedesk-api/pkg/livekit"
 )
 
 func main() {
-    if err := godotenv.Load(); err != nil {
-        log.Println("Pas de .env, utilisation des variables système")
-    }
+	cfg := config.Load()
 
-    r := gin.Default()
+	//! PostgreSQL
+	db, err := database.NewPostgres(cfg)
+	if err != nil {
+		log.Fatalf("Erreur DB: %v", err)
+	}
+	defer db.Close()
 
-    r.Use(cors.New(cors.Config{
-        AllowOrigins:     []string{"*"},
-        AllowMethods:     []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
-        AllowHeaders:     []string{"Content-Type", "Authorization"},
-    }))
+	//! Repositories (PostgreSQL pur)
+	userRepo  := postgres.NewUserRepo(db.Pool)
+	agentRepo := postgres.NewAgentRepo(db.Pool)
+	callRepo  := postgres.NewCallRepo(db.Pool)
 
-    routes.Setup(r)
+	//! Services
+	livekitSvc := livekitsvc.NewService(cfg.LiveKitKey, cfg.LiveKitSecret, cfg.LiveKitURL)
 
-    port := os.Getenv("PORT")
-    if port == "" {
-        port = "8080"
-    }
+	//! Usecases
+	authUC  := usecase.NewAuthUsecase(userRepo)
+	agentUC := usecase.NewAgentUsecase(agentRepo, userRepo)
+	callUC  := usecase.NewCallUsecase(callRepo, agentRepo, livekitSvc)
 
-    log.Printf("🚀 VoiceDesk API démarré → http://localhost:%s", port)
-    r.Run(":" + port)
+	//! Handlers
+	authH  := handler.NewAuthHandler(authUC)
+	agentH := handler.NewAgentHandler(agentUC)
+	callH  := handler.NewCallHandler(callUC)
+
+	//! Router
+	router := delivery.NewRouter(authH, agentH, callH)
+	engine := router.Setup()
+
+	log.Printf("VoiceDesk API → http://localhost:%s", cfg.Port)
+	if err := engine.Run(":" + cfg.Port); err != nil {
+		log.Fatalf("Erreur démarrage: %v", err)
+	}
 }
