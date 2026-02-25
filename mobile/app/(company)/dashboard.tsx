@@ -9,6 +9,7 @@ import { analyticsAPI, notificationsAPI, companyAPI } from '../../services/api';
 import { storage } from '../../services/storage';
 import { Analytics, Notification, Company } from '../../types';
 import { COLORS } from '../../constants';
+import { useAuth } from '../../hooks/useAuth';
 
 export default function Dashboard() {
   const router = useRouter();
@@ -19,17 +20,24 @@ export default function Dashboard() {
   const [refreshing, setRefreshing] = useState(false);
 
   async function load() {
+    const token = await storage.getToken();
+    if (!token) return; 
     try {
-      const [analyticsData, notifData, companyData] = await Promise.all([
+      const [analyticsData, companyData] = await Promise.all([
         analyticsAPI.get(),
-        notificationsAPI.get(),
         companyAPI.getMe(),
       ]);
       setAnalytics(analyticsData);
-      setNotifications(notifData.notifications?.slice(0, 3) || []);
       setCompany(companyData);
     } catch (err) {
       console.error(err);
+    }
+
+    try {
+      const notifData = await notificationsAPI.get();
+      setNotifications(notifData.notifications?.slice(0, 3) || []);
+    } catch {
+      setNotifications([]);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -43,8 +51,9 @@ export default function Dashboard() {
     load();
   }, []);
 
+  const auth = useAuth();
   async function handleLogout() {
-    await storage.clear();
+    await auth.logout();
     router.replace('/(auth)/landing');
   }
 

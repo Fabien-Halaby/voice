@@ -10,6 +10,7 @@ import { authAPI } from '../../services/api';
 import { storage } from '../../services/storage';
 import LottieView from 'lottie-react-native';
 import { Dimensions } from 'react-native';
+import { useAuth } from '../../hooks/useAuth';
 
 const { width } = Dimensions.get('window');
 
@@ -36,6 +37,8 @@ export default function Login() {
     return () => { show.remove(); hide.remove(); };
   }, []);
 
+  const auth = useAuth();
+
   async function handleLogin() {
     if (!email || !password) {
       Alert.alert('Erreur', 'Veuillez remplir tous les champs');
@@ -43,14 +46,10 @@ export default function Login() {
     }
     setLoading(true);
     try {
-      const res = await authAPI.login(email, password);
-      await storage.saveToken(res.token);
-      await storage.saveUser(res.user);
-      if (res.user.role === 'company') {
-        router.replace('/(company)/dashboard');
-      } else {
-        router.replace('/(client)/home');
-      }
+      const user = await auth.login(email, password);
+      router.replace(
+        user.role === 'company' ? '/(company)/dashboard' : '/(client)/home'
+      );
     } catch (err: any) {
       Alert.alert('Erreur', err.message);
     } finally {
@@ -92,7 +91,7 @@ export default function Login() {
             style={styles.lottie}
           />
         </View>
-        
+
         <View style={styles.form}>
           <StyledInput
             label="Email"
@@ -251,8 +250,10 @@ const styles = StyleSheet.create({
 const inputStyles = StyleSheet.create({
   container: { gap: 6 },
   label: {
-    fontSize: 12, fontWeight: '700',
-    color: '#4A6080', letterSpacing: 1,
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#4A6080',
+    letterSpacing: 1,
     textTransform: 'uppercase',
   },
   wrapper: {

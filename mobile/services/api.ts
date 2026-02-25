@@ -12,22 +12,18 @@ import {
   Notification,
 } from '../types';
 
-// ── Instance Axios ─────────────────────────────────────
-
 const api: AxiosInstance = axios.create({
   baseURL: `${API_URL}/api/v1`,
   timeout: 10000,
   headers: { 'Content-Type': 'application/json' },
 });
 
-// Injecter le token automatiquement
 api.interceptors.request.use(async (config) => {
   const token = await storage.getToken();
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
 
-// Gestion centralisée des erreurs
 api.interceptors.response.use(
   (response) => response,
   (error: AxiosError<{ error: string }>) => {
@@ -39,18 +35,8 @@ api.interceptors.response.use(
 // ── Auth ───────────────────────────────────────────────
 
 export const authAPI = {
-  async register(
-    email: string,
-    password: string,
-    fullName: string,
-    role: 'company' | 'client'
-  ): Promise<AuthResponse> {
-    const res = await api.post('/auth/register', {
-      email,
-      password,
-      full_name: fullName,
-      role,
-    });
+  async register(email: string, password: string, fullName: string, role: 'company' | 'client'): Promise<AuthResponse> {
+    const res = await api.post('/auth/register', { email, password, full_name: fullName, role });
     return res.data;
   },
 

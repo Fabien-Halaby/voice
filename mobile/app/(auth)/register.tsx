@@ -8,6 +8,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { authAPI, companyAPI } from '../../services/api';
 import { storage } from '../../services/storage';
+import { useAuth } from '../../hooks/useAuth';
 
 const BLUE = '#1CB0F6';
 const BLUE_SHADOW = '#0A6A9A';
@@ -44,6 +45,8 @@ export default function Register() {
     };
   }, []);
 
+  const auth = useAuth();
+
   async function handleRegister() {
     if (!fullName || !email || !password) {
       Alert.alert('Erreur', 'Veuillez remplir tous les champs');
@@ -51,9 +54,7 @@ export default function Register() {
     }
     setLoading(true);
     try {
-      const res = await authAPI.register(email, password, fullName, role);
-      await storage.saveToken(res.token);
-      await storage.saveUser(res.user);
+      const user = await auth.register(email, password, fullName, role);
       if (role === 'company') setStep('company');
       else router.replace('/(client)/home');
     } catch (err: any) {

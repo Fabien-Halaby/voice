@@ -9,6 +9,7 @@ import { callAPI } from '../../services/api';
 import { storage } from '../../services/storage';
 import { Call, User } from '../../types';
 import { COLORS } from '../../constants';
+import { useAuth } from '../../hooks/useAuth';
 
 export default function ClientHome() {
   const router = useRouter();
@@ -18,6 +19,8 @@ export default function ClientHome() {
 
   useEffect(() => {
     async function load() {
+      const token = await storage.getToken();
+      if (!token) return; 
       try {
         const [savedUser, callsData] = await Promise.all([
           storage.getUser(),
@@ -34,8 +37,9 @@ export default function ClientHome() {
     load();
   }, []);
 
+  const auth = useAuth();
   async function handleLogout() {
-    await storage.clear();
+    await auth.logout();
     router.replace('/(auth)/landing');
   }
 
