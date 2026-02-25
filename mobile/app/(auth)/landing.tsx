@@ -1,56 +1,99 @@
-import { View, Text, StyleSheet, TouchableOpacity, Dimensions } from 'react-native';
+import { useEffect, useRef } from 'react';
+import {
+  View, Text, StyleSheet, TouchableOpacity,
+  Dimensions, Animated, StatusBar
+} from 'react-native';
 import { useRouter } from 'expo-router';
-import { COLORS } from '../../constants';
-import React from 'react';
-import { Ionicons } from '@expo/vector-icons';
+import LottieView from 'lottie-react-native';
 
-const { width } = Dimensions.get('window');
+const { width, height } = Dimensions.get('window');
+
+const BLUE = '#1CB0F6';
+const BLUE_SHADOW = '#0A6A9A';
 
 export default function Landing() {
   const router = useRouter();
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(30)).current;
+  const buttonAnim = useRef(new Animated.Value(0)).current;
+  const glowAnim = useRef(new Animated.Value(0.3)).current;
+
+  useEffect(() => {
+    Animated.sequence([
+      Animated.timing(fadeAnim, { toValue: 1, duration: 800, useNativeDriver: true }),
+      Animated.parallel([
+        Animated.timing(slideAnim, { toValue: 0, duration: 500, useNativeDriver: true }),
+        Animated.timing(buttonAnim, { toValue: 1, duration: 500, useNativeDriver: true }),
+      ]),
+    ]).start();
+
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(glowAnim, { toValue: 1, duration: 2000, useNativeDriver: true }),
+        Animated.timing(glowAnim, { toValue: 0.3, duration: 2000, useNativeDriver: true }),
+      ])
+    ).start();
+  }, []);
 
   return (
     <View style={styles.container}>
-      {/* Logo */}
-      <View style={styles.logoContainer}>
-        <View style={styles.logoCircle}>
-          <Ionicons name="mic" size={48} color="#fff" />
+      <StatusBar barStyle="light-content" backgroundColor="#0D0D1A" />
+
+      <Animated.View style={[styles.topSection, { opacity: fadeAnim }]}>
+        <LottieView
+          source={require('../../assets/animations/ChatAi.json')}
+          autoPlay
+          loop
+          style={styles.lottie}
+        />
+      </Animated.View>
+
+      <Animated.View style={[
+        styles.centerSection,
+        { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }
+      ]}>
+        <Animated.Text style={[styles.titleGlow, { opacity: glowAnim }]}>
+          VOICE
+        </Animated.Text>
+
+        <Text style={styles.title}>VOICE</Text>
+
+        <View style={styles.separator}>
+          <View style={styles.separatorLine} />
+          <View style={styles.separatorDot} />
+          <View style={styles.separatorLine} />
         </View>
-        <Text style={styles.logoText}>VoiceDesk</Text>
-        <Text style={styles.tagline}>Votre assistant vocal IA{'\n'}disponible 24h/24</Text>
-      </View>
 
-      {/* Features */}
-      <View style={styles.features}>
-        {[
-          { icon: 'hardware-chip-outline', text: 'Agent IA conversationnel' },
-          { icon: 'bar-chart-outline', text: 'Analytics en temps réel' },
-          { icon: 'globe-outline', text: 'Multilingue' },
-        ].map((f, i) => (
-          <View key={i} style={styles.featureRow}>
-            <Ionicons name={f.icon as any} size={24} color={COLORS.primary} />
-            <Text style={styles.featureText}>{f.text}</Text>
-          </View>
-        ))}
+        <Text style={styles.tagline}>Ne ratez plus aucun appel.</Text>
 
-      </View>
+      </Animated.View>
 
-      {/* Buttons */}
-      <View style={styles.buttons}>
+      <Animated.View style={[styles.bottomSection, { opacity: buttonAnim }]}>
+
         <TouchableOpacity
-          style={styles.primaryButton}
+          style={styles.primaryWrapper}
           onPress={() => router.push('/(auth)/register')}
+          activeOpacity={0.9}
         >
-          <Text style={styles.primaryButtonText}>Commencer gratuitement</Text>
+          <View style={styles.primaryShadow} />
+          <View style={styles.primaryButton}>
+            <Text style={styles.primaryText}>CRÉER UN COMPTE</Text>
+          </View>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={styles.secondaryButton}
+          style={styles.secondaryWrapper}
           onPress={() => router.push('/(auth)/login')}
+          activeOpacity={0.9}
         >
-          <Text style={styles.secondaryButtonText}>J'ai déjà un compte</Text>
+          <View style={styles.secondaryShadow} />
+          <View style={styles.secondaryButton}>
+            <Text style={styles.secondaryText}>J'AI DÉJÀ UN COMPTE</Text>
+          </View>
         </TouchableOpacity>
-      </View>
+
+      </Animated.View>
+
     </View>
   );
 }
@@ -58,76 +101,127 @@ export default function Landing() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
-    paddingHorizontal: 24,
+    backgroundColor: '#0D0D1A',
     justifyContent: 'space-between',
-    paddingTop: 80,
-    paddingBottom: 48,
+    paddingBottom: 50,
   },
-  logoContainer: {
+
+  topSection: {
     alignItems: 'center',
-    gap: 12,
+    paddingTop: 56,
   },
-  logoCircle: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    backgroundColor: COLORS.primary,
-    justifyContent: 'center',
+  lottie: {
+    width: width * 0.92,
+    height: width * 0.92,
+    marginBottom: -50,
+  },
+
+  centerSection: {
     alignItems: 'center',
-    marginBottom: 8,
+    gap: 14,
   },
-  logoIcon: { fontSize: 48 },
-  logoText: {
-    fontSize: 36,
-    fontWeight: 'bold',
-    color: COLORS.text,
+  titleGlow: {
+    position: 'absolute',
+    fontSize: 64,
+    fontWeight: '900',
+    color: BLUE,
+    letterSpacing: 10,
+    textShadowColor: BLUE,
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 32,
+    top: 0,
+  },
+  title: {
+    fontSize: 64,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    letterSpacing: 10,
+  },
+  separator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    width: width * 0.4,
+  },
+  separatorLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: `${BLUE}40`,
+  },
+  separatorDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: BLUE,
   },
   tagline: {
     fontSize: 16,
-    color: COLORS.textSecondary,
-    textAlign: 'center',
-    lineHeight: 24,
-  },
-  features: {
-    gap: 16,
-  },
-  featureRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-    backgroundColor: COLORS.surface,
-    padding: 16,
-    borderRadius: 12,
-  },
-  featureIcon: { fontSize: 24 },
-  featureText: {
-    fontSize: 16,
-    color: COLORS.text,
+    color: '#8899AA',
+    letterSpacing: 1.2,
+    fontStyle: 'italic',
     fontWeight: '500',
   },
-  buttons: { gap: 12 },
+
+  // ── BOTTOM ────────────────────────────────────────
+  bottomSection: {
+    paddingHorizontal: 24,
+    paddingBottom: 48,
+    gap: 14,
+  },
+
+  primaryWrapper: {
+    height: 58,
+    position: 'relative',
+  },
+  primaryShadow: {
+    position: 'absolute',
+    bottom: 0, left: 0, right: 0,
+    height: 58,
+    backgroundColor: BLUE_SHADOW,
+    borderRadius: 16,
+  },
   primaryButton: {
-    backgroundColor: COLORS.primary,
-    padding: 16,
-    borderRadius: 12,
+    position: 'absolute',
+    top: 0, left: 0, right: 0,
+    height: 54,
+    backgroundColor: BLUE,
+    borderRadius: 16,
+    justifyContent: 'center',
     alignItems: 'center',
   },
-  primaryButtonText: {
-    color: COLORS.text,
-    fontSize: 16,
-    fontWeight: 'bold',
+  primaryText: {
+    color: '#fff',
+    fontSize: 15,
+    fontWeight: '800',
+    letterSpacing: 1.5,
+  },
+
+  secondaryWrapper: {
+    height: 58,
+    position: 'relative',
+  },
+  secondaryShadow: {
+    position: 'absolute',
+    bottom: 0, left: 0, right: 0,
+    height: 58,
+    backgroundColor: '#151D30',
+    borderRadius: 16,
   },
   secondaryButton: {
-    backgroundColor: 'transparent',
-    padding: 16,
-    borderRadius: 12,
+    position: 'absolute',
+    top: 0, left: 0, right: 0,
+    height: 54,
+    backgroundColor: '#0D0D1A',
+    borderRadius: 16,
+    justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    borderWidth: 2,
+    borderColor: `${BLUE}35`,
   },
-  secondaryButtonText: {
-    color: COLORS.textSecondary,
-    fontSize: 16,
+  secondaryText: {
+    color: '#8899AA',
+    fontSize: 15,
+    fontWeight: '800',
+    letterSpacing: 1.5,
   },
 });
