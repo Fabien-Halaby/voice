@@ -1,18 +1,22 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   View, Text, StyleSheet, ScrollView,
-  TouchableOpacity, ActivityIndicator, RefreshControl
+  TouchableOpacity, ActivityIndicator, RefreshControl,
+  Dimensions
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import LottieView from 'lottie-react-native';
 import { analyticsAPI, notificationsAPI, companyAPI } from '../../services/api';
-import { storage } from '../../services/storage';
-import { Analytics, Notification, Company } from '../../types';
-import { COLORS } from '../../constants';
 import { useAuth } from '../../hooks/useAuth';
+import { Analytics, Notification, Company } from '../../types';
+
+const { width } = Dimensions.get('window');
+const BLUE = '#1CB0F6';
 
 export default function Dashboard() {
   const router = useRouter();
+  const { user, logout } = useAuth();
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [company, setCompany] = useState<Company | null>(null);
@@ -20,266 +24,360 @@ export default function Dashboard() {
   const [refreshing, setRefreshing] = useState(false);
 
   async function load() {
-    const token = await storage.getToken();
-    if (!token) return; 
     try {
-      const [analyticsData, companyData] = await Promise.all([
-        analyticsAPI.get(),
-        companyAPI.getMe(),
-      ]);
-      setAnalytics(analyticsData);
+      const companyData = await companyAPI.getMe();
       setCompany(companyData);
-    } catch (err) {
-      console.error(err);
-    }
-
+    } catch { setCompany(null); }
+    try {
+      const analyticsData = await analyticsAPI.get();
+      setAnalytics(analyticsData);
+    } catch { setAnalytics(null); }
     try {
       const notifData = await notificationsAPI.get();
       setNotifications(notifData.notifications?.slice(0, 3) || []);
-    } catch {
-      setNotifications([]);
-    } finally {
+    } catch { setNotifications([]); }
+    finally {
       setLoading(false);
       setRefreshing(false);
     }
   }
 
   useEffect(() => { load(); }, []);
+  const onRefresh = useCallback(() => { setRefreshing(true); load(); }, []);
 
-  const onRefresh = useCallback(() => {
-    setRefreshing(true);
-    load();
-  }, []);
-
-  const auth = useAuth();
   async function handleLogout() {
-    await auth.logout();
+    await logout();
     router.replace('/(auth)/landing');
   }
 
   if (loading) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator color={COLORS.primary} size="large" />
+        <ActivityIndicator color={BLUE} size="large" />
       </View>
     );
   }
 
-  const unreadCount = notifications.filter(n => !n.is_read).length;
+  const resolutionRate = analytics && analytics.total_calls > 0
+    ? Math.round((analytics.resolved_by_ai / analytics.total_calls) * 100)
+    : 0;
 
   return (
-    <ScrollView
-      style={styles.container}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />}
-    >
-      {/* Header */}
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.greeting}>Bonjour 👋</Text>
-          <Text style={styles.companyName}>{company?.name || 'Mon entreprise'}</Text>
-        </View>
-        <View style={styles.headerActions}>
-          {unreadCount > 0 && (
-            <View style={styles.notifBadge}>
-              <Ionicons name="notifications-outline" size={20} color={COLORS.primary} />
-              <View style={styles.badge}>
-                <Text style={styles.badgeText}>{unreadCount}</Text>
+    <View style={styles.container}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={BLUE} />}
+        contentContainerStyle={styles.scroll}
+      >
+        {/* ── Streak card style Duolingo ── */}
+        <View style={styles.streakWrapper}>
+          <View style={styles.streakShadow} />
+          <View style={styles.streakCard}>
+            <View style={styles.streakLeft}>
+              <Text style={styles.streakLabel}>APPELS AUJOURD'HUI</Text>
+              <Text style={styles.streakValue}>{analytics?.total_calls ?? 0}</Text>
+              <View style={styles.streakBadges}>
+                <View style={styles.badgeGreen}>
+                  <Ionicons name="checkmark-circle" size={12} color="#58CC02" />
+                  <Text style={styles.badgeGreenText}>{analytics?.resolved_by_ai ?? 0} résolus</Text>
+                </View>
+                <View style={styles.badgeOrange}>
+                  <Ionicons name="warning" size={12} color="#FF9600" />
+                  <Text style={styles.badgeOrangeText}>{analytics?.escalated ?? 0} escaladés</Text>
+                </View>
               </View>
             </View>
-          )}
-          <TouchableOpacity onPress={handleLogout} style={styles.logoutBtn}>
-            <Ionicons name="log-out-outline" size={22} color={COLORS.textSecondary} />
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* Stats Cards */}
-      <Text style={styles.sectionTitle}>Aujourd'hui</Text>
-      <View style={styles.statsGrid}>
-        <StatCard
-          icon="call-outline"
-          label="Total appels"
-          value={analytics?.total_calls ?? 0}
-          color={COLORS.primary}
-        />
-        <StatCard
-          icon="checkmark-circle-outline"
-          label="Résolus par IA"
-          value={analytics?.resolved_by_ai ?? 0}
-          color={COLORS.success}
-        />
-        <StatCard
-          icon="warning-outline"
-          label="Escaladés"
-          value={analytics?.escalated ?? 0}
-          color={COLORS.warning}
-        />
-        <StatCard
-          icon="time-outline"
-          label="Durée moy."
-          value={`${analytics?.avg_duration ?? 0}s`}
-          color={COLORS.secondary}
-        />
-      </View>
-
-      {/* Quick Actions */}
-      <Text style={styles.sectionTitle}>Actions rapides</Text>
-      <View style={styles.actions}>
-        <QuickAction
-          icon="hardware-chip-outline"
-          label="Configurer l'agent"
-          onPress={() => router.push('/(company)/agent')}
-        />
-        <QuickAction
-          icon="call-outline"
-          label="Voir les appels"
-          onPress={() => router.push('/(company)/calls/')}
-        />
-        <QuickAction
-          icon="share-social-outline"
-          label="Partager l'agent"
-          onPress={() => router.push('/(company)/share')}
-        />
-      </View>
-
-      {/* Notifications récentes */}
-      {notifications.length > 0 && (
-        <>
-          <Text style={styles.sectionTitle}>Notifications récentes</Text>
-          <View style={styles.notifList}>
-            {notifications.map(n => (
-              <View key={n.id} style={[styles.notifItem, !n.is_read && styles.notifUnread]}>
-                <Ionicons
-                  name="notifications-outline"
-                  size={18}
-                  color={n.is_read ? COLORS.textSecondary : COLORS.primary}
-                />
-                <Text style={[styles.notifText, !n.is_read && styles.notifTextUnread]}>
-                  {n.message}
-                </Text>
+            <View style={styles.streakRight}>
+              <View style={styles.streakCircle}>
+                <Ionicons name="call" size={28} color="#fff" />
               </View>
-            ))}
+            </View>
           </View>
-        </>
-      )}
+        </View>
 
-      <View style={{ height: 24 }} />
-    </ScrollView>
-  );
-}
+        {/* ── Stats 2 cards ── */}
+        <View style={styles.statsRow}>
+          <DuoCard
+            icon="time-outline"
+            iconColor="#1CB0F6"
+            label="DURÉE MOY."
+            value={`${analytics?.avg_duration ?? 0}s`}
+            shadowColor="#0A6A9A"
+          />
+          <DuoCard
+            icon="trending-up-outline"
+            iconColor="#58CC02"
+            label="RÉSOLUTION"
+            value={`${resolutionRate}%`}
+            shadowColor="#3d9e3d"
+          />
+        </View>
 
-function StatCard({ icon, label, value, color }: {
-  icon: string; label: string; value: number | string; color: string;
-}) {
-  return (
-    <View style={statStyles.card}>
-      <View style={[statStyles.iconContainer, { backgroundColor: `${color}20` }]}>
-        <Ionicons name={icon as any} size={22} color={color} />
-      </View>
-      <Text style={statStyles.value}>{value}</Text>
-      <Text style={statStyles.label}>{label}</Text>
+        {/* ── Actions titre ── */}
+        <Text style={styles.sectionTitle}>ACTIONS RAPIDES</Text>
+
+        {/* ── Actions 2x2 Duolingo style ── */}
+        <View style={styles.actionsGrid}>
+          <DuoActionCard
+            icon="hardware-chip-outline"
+            label="Agent IA"
+            color="#6366F1"
+            shadowColor="#3730A3"
+            onPress={() => router.push('/(company)/agent')}
+          />
+          <DuoActionCard
+            icon="call-outline"
+            label="Appels"
+            color="#1CB0F6"
+            shadowColor="#0A6A9A"
+            onPress={() => router.push('/(company)/calls/')}
+          />
+          <DuoActionCard
+            icon="bar-chart-outline"
+            label="Analytics"
+            color="#58CC02"
+            shadowColor="#3d9e3d"
+            onPress={() => router.push('/(company)/analytics')}
+          />
+          <DuoActionCard
+            icon="share-social-outline"
+            label="Partager"
+            color="#FF9600"
+            shadowColor="#B36A00"
+            onPress={() => router.push('/(company)/share')}
+          />
+        </View>
+
+        {/* ── Notifications ── */}
+        {notifications.length > 0 && (
+          <>
+            <Text style={styles.sectionTitle}>NOTIFICATIONS</Text>
+            <View style={styles.notifList}>
+              {notifications.map(n => (
+                <View key={n.id} style={[
+                  styles.notifItem,
+                  !n.is_read && styles.notifUnread
+                ]}>
+                  <View style={[styles.notifDot, !n.is_read && { backgroundColor: BLUE }]} />
+                  <Text style={styles.notifText}>{n.message}</Text>
+                </View>
+              ))}
+            </View>
+          </>
+        )}
+
+        <View style={{ height: 32 }} />
+      </ScrollView>
     </View>
   );
 }
 
-function QuickAction({ icon, label, onPress }: {
-  icon: string; label: string; onPress: () => void;
+// ── Composants ────────────────────────────────────────
+
+function DuoCard({ icon, iconColor, label, value, shadowColor }: {
+  icon: string; iconColor: string; label: string;
+  value: string; shadowColor: string;
 }) {
   return (
-    <TouchableOpacity style={qaStyles.button} onPress={onPress}>
-      <Ionicons name={icon as any} size={22} color={COLORS.primary} />
-      <Text style={qaStyles.label}>{label}</Text>
-      <Ionicons name="chevron-forward" size={18} color={COLORS.textSecondary} />
+    <View style={duoCardStyles.wrapper}>
+      <View style={[duoCardStyles.shadow, { backgroundColor: shadowColor }]} />
+      <View style={duoCardStyles.card}>
+        <Ionicons name={icon as any} size={20} color={iconColor} />
+        <Text style={duoCardStyles.value}>{value}</Text>
+        <Text style={duoCardStyles.label}>{label}</Text>
+      </View>
+    </View>
+  );
+}
+
+function DuoActionCard({ icon, label, color, shadowColor, onPress }: {
+  icon: string; label: string; color: string;
+  shadowColor: string; onPress: () => void;
+}) {
+  return (
+    <TouchableOpacity
+      style={actionStyles.wrapper}
+      onPress={onPress}
+      activeOpacity={0.9}
+    >
+      <View style={[actionStyles.shadow, { backgroundColor: shadowColor }]} />
+      <View style={[actionStyles.card, { borderColor: color }]}>
+        <View style={[actionStyles.iconBox, { backgroundColor: `${color}20` }]}>
+          <Ionicons name={icon as any} size={26} color={color} />
+        </View>
+        <Text style={actionStyles.label}>{label}</Text>
+      </View>
     </TouchableOpacity>
   );
 }
 
+// ── Styles ────────────────────────────────────────────
+
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background, paddingHorizontal: 20 },
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.background },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingTop: 60,
-    paddingBottom: 24,
+  container: {
+    flex: 1,
+    backgroundColor: '#0D0D1A'
   },
-  greeting: { fontSize: 14, color: COLORS.textSecondary },
-  companyName: { fontSize: 22, fontWeight: 'bold', color: COLORS.text, marginTop: 2 },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  notifBadge: { position: 'relative' },
-  badge: {
-    position: 'absolute',
-    top: -4, right: -4,
-    backgroundColor: COLORS.error,
-    borderRadius: 8,
-    minWidth: 16,
-    height: 16,
+  centered: {
+    flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    backgroundColor: '#0D0D1A'
   },
-  badgeText: { color: '#fff', fontSize: 10, fontWeight: 'bold' },
-  logoutBtn: { padding: 4 },
+  scroll: {
+    paddingBottom: 24,
+    paddingTop: 20,
+  },
+
+  // Streak
+  streakWrapper: {
+    marginHorizontal: 20,
+    height: 130,
+    marginBottom: 16,
+    position: 'relative',
+  },
+  streakShadow: {
+    position: 'absolute',
+    bottom: 0, left: 0, right: 0,
+    height: 130,
+    backgroundColor: '#0A6A9A',
+    borderRadius: 20,
+  },
+  streakCard: {
+    position: 'absolute',
+    top: 0, left: 0, right: 0,
+    height: 126,
+    backgroundColor: BLUE,
+    borderRadius: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    justifyContent: 'space-between',
+  },
+  streakLeft: { gap: 6 },
+  streakLabel: { fontSize: 11, color: 'rgba(255,255,255,0.7)', fontWeight: '800', letterSpacing: 1 },
+  streakValue: { fontSize: 52, fontWeight: '900', color: '#fff', lineHeight: 56 },
+  streakBadges: { flexDirection: 'row', gap: 8 },
+  badgeGreen: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    backgroundColor: 'rgba(0,0,0,0.2)',
+    paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8,
+  },
+  badgeGreenText: { fontSize: 11, color: '#fff', fontWeight: '700' },
+  badgeOrange: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    backgroundColor: 'rgba(0,0,0,0.2)',
+    paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8,
+  },
+  badgeOrangeText: { fontSize: 11, color: '#fff', fontWeight: '700' },
+  streakRight: {},
+  streakCircle: {
+    width: 68, height: 68, borderRadius: 34,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    justifyContent: 'center', alignItems: 'center',
+  },
+
+  // Stats
+  statsRow: {
+    flexDirection: 'row',
+    gap: 12,
+    paddingHorizontal: 20,
+    marginBottom: 24,
+  },
+
+  // Section title
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: COLORS.text,
-    marginBottom: 12,
-    marginTop: 8,
+    fontSize: 12, fontWeight: '800',
+    color: '#4A5568', letterSpacing: 1.5,
+    paddingHorizontal: 20, marginBottom: 12,
   },
-  statsGrid: {
+
+  // Actions
+  actionsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 12,
+    paddingHorizontal: 20,
     marginBottom: 24,
   },
-  actions: { gap: 8, marginBottom: 24 },
-  notifList: { gap: 8 },
+
+  // Notifs
+  notifList: { paddingHorizontal: 20, gap: 8 },
   notifItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: COLORS.surface,
-    padding: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    backgroundColor: '#131B2A',
+    padding: 14, borderRadius: 14,
+    borderWidth: 2, borderColor: '#1E2D40',
   },
-  notifUnread: { borderColor: COLORS.primary },
-  notifText: { flex: 1, fontSize: 13, color: COLORS.textSecondary },
-  notifTextUnread: { color: COLORS.text },
+  notifUnread: { borderColor: `${BLUE}50` },
+  notifDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#1E2D40'
+  },
+  notifText: {
+    flex: 1,
+    fontSize: 13,
+    color: '#8899AA'
+  },
 });
 
-const statStyles = StyleSheet.create({
+const duoCardStyles = StyleSheet.create({
+  wrapper: { flex: 1, height: 90, position: 'relative' },
+  shadow: {
+    position: 'absolute',
+    bottom: 0, left: 0, right: 0,
+    height: 90, borderRadius: 16,
+  },
   card: {
-    width: '47%',
-    backgroundColor: COLORS.surface,
-    borderRadius: 16,
-    padding: 16,
-    gap: 8,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    position: 'absolute',
+    top: 0, left: 0, right: 0,
+    height: 86,
+    backgroundColor: '#131B2A',
+    borderRadius: 16, padding: 14, gap: 4,
+    borderWidth: 2, borderColor: '#1E2D40',
   },
-  iconContainer: {
-    width: 40, height: 40,
-    borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
+  value: {
+    fontSize: 22,
+    fontWeight: '900',
+    color: '#FFFFFF'
   },
-  value: { fontSize: 24, fontWeight: 'bold', color: COLORS.text },
-  label: { fontSize: 12, color: COLORS.textSecondary },
+  label: {
+    fontSize: 10,
+    color: '#4A5568',
+    fontWeight: '800',
+    letterSpacing: 0.8,
+  },
 });
 
-const qaStyles = StyleSheet.create({
-  button: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    backgroundColor: COLORS.surface,
-    padding: 16,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+const actionStyles = StyleSheet.create({
+  wrapper: {
+    width: (width - 52) / 2,
+    height: 100,
+    position: 'relative',
   },
-  label: { flex: 1, fontSize: 15, color: COLORS.text, fontWeight: '500' },
+  shadow: {
+    position: 'absolute',
+    bottom: 0, left: 0, right: 0,
+    height: 100, borderRadius: 16,
+  },
+  card: {
+    position: 'absolute',
+    top: 0, left: 0, right: 0,
+    height: 96,
+    backgroundColor: '#131B2A',
+    borderRadius: 16, padding: 14,
+    gap: 8,
+    borderWidth: 2,
+  },
+  iconBox: {
+    width: 42, height: 42, borderRadius: 12,
+    justifyContent: 'center', alignItems: 'center',
+  },
+  label: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#FFFFFF'
+  },
 });
