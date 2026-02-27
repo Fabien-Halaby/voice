@@ -21,7 +21,7 @@ function TabIcon({ name, focused }: { name: any; focused: boolean }) {
   }
   return (
     <View style={styles.inactiveContainer}>
-      <Ionicons name={name} size={22} color="#3A4A5A" />
+      <Ionicons name={name} size={22} color="#94adc6ff" />
     </View>
   );
 }

@@ -53,6 +53,8 @@ func (r *Router) Setup() *gin.Engine {
 	api.POST("/auth/register", r.authHandler.Register)
 	api.POST("/auth/login", r.authHandler.Login)
 	api.GET("/agent/public/:slug", r.agentHandler.GetPublic)
+	api.GET("/companies", r.companyHandler.GetAll)
+	api.GET("/companies/:id", r.companyHandler.GetByID)
 
 	//! Protégé
 	protected := api.Group("/")
@@ -69,6 +71,7 @@ func (r *Router) Setup() *gin.Engine {
 		protected.POST("/call/end/:id", r.callHandler.End)
 		protected.GET("/calls", r.callHandler.GetHistory)
 		protected.GET("/calls/:id", r.callHandler.GetDetail)
+		protected.POST("/call/start-by-company", r.callHandler.StartByCompany)
 
 		protected.GET("/analytics", r.callHandler.GetAnalytics)
 		protected.GET("/notifications", r.callHandler.GetNotifications)

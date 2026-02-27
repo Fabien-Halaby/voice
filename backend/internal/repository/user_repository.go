@@ -8,4 +8,6 @@ type UserRepository interface {
 	FindByID(id string) (*domain.User, error)
 	CreateCompany(company *domain.Company) (*domain.Company, error)
 	FindCompanyByUserID(userID string) (*domain.Company, error)
+	FindAllCompanies() ([]domain.Company, error)
+	FindCompanyByID(id string) (*domain.Company, error)
 }

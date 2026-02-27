@@ -9,11 +9,12 @@ import (
 )
 
 type CompanyHandler struct {
-	authUC *usecase.AuthUsecase
+	authUC    *usecase.AuthUsecase
+	companyUC *usecase.CompanyUsecase
 }
 
-func NewCompanyHandler(authUC *usecase.AuthUsecase) *CompanyHandler {
-	return &CompanyHandler{authUC: authUC}
+func NewCompanyHandler(authUC *usecase.AuthUsecase, companyUC *usecase.CompanyUsecase) *CompanyHandler {
+	return &CompanyHandler{authUC: authUC, companyUC: companyUC}
 }
 
 func (h *CompanyHandler) Setup(c *gin.Context) {
@@ -44,4 +45,24 @@ func (h *CompanyHandler) Get(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, dto.ToCompanyResponse(company))
+}
+
+func (h *CompanyHandler) GetAll(c *gin.Context) {
+	companies, err := h.companyUC.GetAll()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Erreur récupération"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"companies": companies})
+}
+
+func (h *CompanyHandler) GetByID(c *gin.Context) {
+	id := c.Param("id")
+
+	company, err := h.companyUC.GetByID(id)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Entreprise introuvable"})
+		return
+	}
+	c.JSON(http.StatusOK, company)
 }

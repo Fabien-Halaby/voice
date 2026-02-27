@@ -118,3 +118,11 @@ func (u *CallUsecase) GetNotifications(companyID string) ([]domain.Notification,
 func (u *CallUsecase) MarkNotificationRead(id string) error {
 	return u.callRepo.MarkNotificationRead(id)
 }
+
+func (u *CallUsecase) StartByCompany(companyID, clientID string) (*StartCallOutput, error) {
+	agent, err := u.agentRepo.FindByCompanyID(companyID)
+	if err != nil {
+		return nil, domain.ErrNotFound
+	}
+	return u.Start(agent.ID, clientID)
+}

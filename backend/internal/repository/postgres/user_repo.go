@@ -163,3 +163,40 @@ func rowToCompany(row companyRow) *domain.Company {
 		Description: row.Description,
 	}
 }
+
+
+func (r *UserRepo) FindAllCompanies() ([]domain.Company, error) {
+	rows, err := r.db.Query(context.Background(), `
+		SELECT id, user_id, name, sector, logo_url, description, created_at
+		FROM companies
+		ORDER BY created_at DESC
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var companies []domain.Company
+	for rows.Next() {
+		var c domain.Company
+		err := rows.Scan(&c.ID, &c.UserID, &c.Name, &c.Sector, &c.LogoURL, &c.Description, &c.CreatedAt)
+		if err != nil {
+			return nil, err
+		}
+		companies = append(companies, c)
+	}
+	return companies, nil
+}
+
+func (r *UserRepo) FindCompanyByID(id string) (*domain.Company, error) {
+	var c domain.Company
+	err := r.db.QueryRow(context.Background(), `
+		SELECT id, user_id, name, sector, logo_url, description, created_at
+		FROM companies
+		WHERE id = $1
+	`, id).Scan(&c.ID, &c.UserID, &c.Name, &c.Sector, &c.LogoURL, &c.Description, &c.CreatedAt)
+	if err != nil {
+		return nil, err
+	}
+	return &c, nil
+}

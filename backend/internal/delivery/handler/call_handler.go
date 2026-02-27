@@ -39,6 +39,31 @@ func (h *CallHandler) Start(c *gin.Context) {
 	})
 }
 
+func (h *CallHandler) StartByCompany(c *gin.Context) {
+	clientID := c.GetString("user_id")
+
+	var req struct {
+		CompanyID string `json:"company_id" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	output, err := h.callUC.StartByCompany(req.CompanyID, clientID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Impossible de démarrer l'appel"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"call_id":     output.CallID,
+		"room_name":   output.RoomName,
+		"token":       output.Token,
+		"livekit_url": output.LiveKitURL,
+	})
+}
+
 func (h *CallHandler) End(c *gin.Context) {
 	id := c.Param("id")
 
