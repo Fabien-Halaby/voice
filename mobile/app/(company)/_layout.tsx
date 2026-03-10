@@ -4,10 +4,10 @@ import { View, Text, StyleSheet, Platform, TouchableOpacity } from 'react-native
 import LottieView from 'lottie-react-native';
 import { useAuth } from '../../hooks/useAuth';
 
-const BLUE = '#1CB0F6';
+const BLUE    = '#1CB0F6';
 const SURFACE = '#131B2A';
-const BORDER = '#1E2D40';
-const BG = '#0D0D1A';
+const BORDER  = '#1E2D40';
+const BG      = '#0D0D1A';
 
 function TabIcon({ name, focused }: { name: any; focused: boolean }) {
   if (focused) {
@@ -55,11 +55,7 @@ function CompanyHeader() {
 export default function CompanyLayout() {
   return (
     <View style={styles.container}>
-
-      {/* ── Header fixe global ── */}
       <CompanyHeader />
-
-      {/* ── Tabs ── */}
       <Tabs
         screenOptions={{
           headerShown: false,
@@ -98,14 +94,6 @@ export default function CompanyLayout() {
           }}
         />
         <Tabs.Screen
-          name="analytics"
-          options={{
-            tabBarIcon: ({ focused }) => (
-              <TabIcon name="bar-chart-outline" focused={focused} />
-            ),
-          }}
-        />
-        <Tabs.Screen
           name="agent"
           options={{
             tabBarIcon: ({ focused }) => (
@@ -121,20 +109,16 @@ export default function CompanyLayout() {
             ),
           }}
         />
-        <Tabs.Screen
-          name="calls/[id]"
-          options={{ href: null }}
-        />
+        {/* Cachés */}
+        <Tabs.Screen name="calls/[id]" options={{ href: null }} />
+        <Tabs.Screen name="analytics"  options={{ href: null }} />
       </Tabs>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: BG,
-  },
+  container: { flex: 1, backgroundColor: BG },
 
   header: {
     flexDirection: 'row',
@@ -143,36 +127,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 35,
     paddingBottom: 0,
-    backgroundColor: '#0D0D1A',
+    backgroundColor: BG,
     borderBottomWidth: 1,
     borderBottomColor: '#1A2535',
   },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  logo: {
-    width: 60,
-    height: 60
-  },
-  companyName: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#FFFFFF',
-    marginLeft: -10,
-  },
+  headerLeft:  { flexDirection: 'row', alignItems: 'center' },
+  logo:        { width: 60, height: 60 },
+  companyName: { fontSize: 18, fontWeight: '900', color: '#FFFFFF', marginLeft: -10 },
   logoutBtn: {
     width: 38, height: 38, borderRadius: 12,
-    backgroundColor: '#131B2A',
+    backgroundColor: SURFACE,
     justifyContent: 'center', alignItems: 'center',
-    borderWidth: 2, borderColor: '#1E2D40',
+    borderWidth: 2, borderColor: BORDER,
   },
 
-  activeContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: -20,
-  },
+  activeContainer: { alignItems: 'center', justifyContent: 'center', marginTop: -20 },
   activeBubble: {
     width: 52, height: 52, borderRadius: 26,
     backgroundColor: BLUE,
@@ -185,8 +154,5 @@ const styles = StyleSheet.create({
     borderWidth: 3,
     borderColor: SURFACE,
   },
-  inactiveContainer: {
-    width: 44, height: 44,
-    justifyContent: 'center', alignItems: 'center',
-  },
+  inactiveContainer: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
 });

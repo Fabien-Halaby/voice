@@ -55,8 +55,8 @@ func (r *AgentRepo) Create(agent *domain.Agent) (*domain.Agent, error) {
 	)
 
 	if err != nil {
-		log.Printf("❌ Erreur création agent: %v", err)
-		log.Printf("❌ Agent data: %+v", agent)
+		log.Printf("Erreur création agent: %v", err)
+		log.Printf("Agent data: %+v", agent)
 		return nil, domain.ErrInternal
 	}
 
@@ -77,7 +77,7 @@ func (r *AgentRepo) FindByCompanyID(companyID string) (*domain.Agent, error) {
 func (r *AgentRepo) FindByID(id string) (*domain.Agent, error) {
 	query := `
 		SELECT id, company_id, name, voice_gender, language, personality,
-		       greeting, COALESCE(farewell,''), knowledge_base, is_active, slug
+		    greeting, COALESCE(farewell,''), knowledge_base, is_active, slug
 		FROM agents
 		WHERE id = $1
 	`
@@ -87,11 +87,44 @@ func (r *AgentRepo) FindByID(id string) (*domain.Agent, error) {
 func (r *AgentRepo) FindBySlug(slug string) (*domain.Agent, error) {
 	query := `
 		SELECT id, company_id, name, voice_gender, language, personality,
-		       greeting, COALESCE(farewell,''), knowledge_base, is_active, slug
+		    greeting, COALESCE(farewell,''), knowledge_base, is_active, slug
 		FROM agents
 		WHERE slug = $1
 	`
 	return r.scanAgent(query, slug)
+}
+
+func (r *AgentRepo) FindAll() ([]domain.Agent, error) {
+	query := `
+		SELECT id, company_id, name, voice_gender, language, personality,
+		    greeting, COALESCE(farewell,''), knowledge_base, is_active, slug
+		FROM agents
+		WHERE is_active = true
+		ORDER BY created_at DESC
+	`
+	rows, err := r.db.Query(context.Background(), query)
+	if err != nil {
+		return nil, domain.ErrInternal
+	}
+	defer rows.Close()
+
+	var agents []domain.Agent
+	for rows.Next() {
+		var row agentRow
+		err := rows.Scan(
+			&row.ID, &row.CompanyID, &row.Name, &row.VoiceGender,
+			&row.Language, &row.Personality, &row.Greeting, &row.Farewell,
+			&row.KnowledgeBase, &row.IsActive, &row.Slug,
+		)
+		if err != nil {
+			return nil, domain.ErrInternal
+		}
+		agents = append(agents, *rowToAgent(row))
+	}
+	if agents == nil {
+		agents = []domain.Agent{}
+	}
+	return agents, nil
 }
 
 func (r *AgentRepo) Update(agent *domain.Agent) (*domain.Agent, error) {
@@ -101,7 +134,7 @@ func (r *AgentRepo) Update(agent *domain.Agent) (*domain.Agent, error) {
 			personality = $4, greeting = $5, farewell = $6, knowledge_base = $7
 		WHERE id = $8
 		RETURNING id, company_id, name, voice_gender, language, personality,
-		          greeting, COALESCE(farewell,''), knowledge_base, is_active, slug
+		    greeting, COALESCE(farewell,''), knowledge_base, is_active, slug
 	`
 
 	var row agentRow

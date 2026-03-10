@@ -69,3 +69,24 @@ func ToPublicAgentResponse(a *domain.Agent) *PublicAgentResponse {
 		Slug:     a.Slug,
 	}
 }
+
+
+type PublicAgentListResponse struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Slug        string `json:"slug"`
+	Language    string `json:"language"`
+	Greeting    string `json:"greeting"`
+	CompanyID   string `json:"company_id"`
+}
+
+func ToPublicAgentListResponse(a *domain.Agent) *PublicAgentListResponse {
+	return &PublicAgentListResponse{
+		ID:        a.ID,
+		Name:      a.Name,
+		Slug:      a.Slug,
+		Language:  a.Language,
+		Greeting:  a.Greeting,
+		CompanyID: a.CompanyID,
+	}
+}

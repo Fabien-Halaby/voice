@@ -94,3 +94,18 @@ func (h *AgentHandler) GetPublic(c *gin.Context) {
 
 	c.JSON(http.StatusOK, dto.ToPublicAgentResponse(agent))
 }
+
+func (h *AgentHandler) GetAll(c *gin.Context) {
+	agents, err := h.agentUC.GetAll()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Erreur récupération"})
+		return
+	}
+
+	result := make([]*dto.PublicAgentListResponse, len(agents))
+	for i, a := range agents {
+		result[i] = dto.ToPublicAgentListResponse(&a)
+	}
+
+	c.JSON(http.StatusOK, gin.H{"agents": result})
+}

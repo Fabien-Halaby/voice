@@ -1,79 +1,83 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   View, Text, StyleSheet, ScrollView,
-  TouchableOpacity, TextInput, Alert,
-  ActivityIndicator, KeyboardAvoidingView, Platform
+  TouchableOpacity, ActivityIndicator,
+  TextInput, Alert, RefreshControl
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { agentAPI } from '../../services/api';
 import { Agent } from '../../types';
-import { COLORS } from '../../constants';
 
-type Personality = 'friendly' | 'formal' | 'professional';
-type VoiceGender = 'male' | 'female';
+const BLUE   = '#1CB0F6';
+const INDIGO = '#6366F1';
+const BG     = '#0D0D1A';
+const SURFACE= '#131B2A';
+const BORDER = '#1E2D40';
 
 export default function AgentScreen() {
-  const [agent, setAgent] = useState<Agent | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
+  const [agent, setAgent]       = useState<Agent | null>(null);
+  const [loading, setLoading]   = useState(true);
+  const [saving, setSaving]     = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [editing, setEditing]   = useState(false);
 
-  const [name, setName] = useState('');
-  const [language, setLanguage] = useState('fr');
-  const [personality, setPersonality] = useState<Personality>('friendly');
-  const [voiceGender, setVoiceGender] = useState<VoiceGender>('female');
-  const [greeting, setGreeting] = useState('');
-  const [farewell, setFarewell] = useState('');
+  // Champs formulaire
+  const [name, setName]               = useState('');
+  const [greeting, setGreeting]       = useState('');
+  const [farewell, setFarewell]       = useState('');
   const [knowledgeBase, setKnowledgeBase] = useState('');
+  const [voiceGender, setVoiceGender] = useState<'male' | 'female'>('female');
+  const [personality, setPersonality] = useState<'friendly' | 'formal' | 'professional'>('friendly');
+  const [language, setLanguage]       = useState('fr');
 
-  useEffect(() => { loadAgent(); }, []);
-
-  async function loadAgent() {
+  async function load() {
     try {
       const data = await agentAPI.get();
       setAgent(data);
-      fillForm(data);
+      setName(data.name || '');
+      setGreeting(data.greeting || '');
+      setFarewell(data.farewell || '');
+      setKnowledgeBase(data.knowledge_base || '');
+      setVoiceGender(data.voice_gender || 'female');
+      setPersonality(data.personality || 'friendly');
+      setLanguage(data.language || 'fr');
     } catch {
-      // Pas encore d'agent
+      setAgent(null);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }
 
-  function fillForm(a: Agent) {
-    setName(a.name);
-    setLanguage(a.language);
-    setPersonality(a.personality);
-    setVoiceGender(a.voice_gender);
-    setGreeting(a.greeting);
-    setFarewell(a.farewell);
-    setKnowledgeBase(a.knowledge_base);
-  }
+  useEffect(() => { load(); }, []);
+  const onRefresh = useCallback(() => { setRefreshing(true); load(); }, []);
 
   async function handleSave() {
-    if (!name || !greeting || !knowledgeBase) {
-      Alert.alert('Erreur', 'Nom, message d\'accueil et base de connaissance sont requis');
+    if (!name.trim()) {
+      Alert.alert('Erreur', "Le nom de l'agent est requis");
       return;
     }
-
+    if (!knowledgeBase.trim()) {
+      Alert.alert('Erreur', 'Les connaissances de l\'agent sont requises');
+      return;
+    }
     setSaving(true);
     try {
-      const data = {
-        name, language, personality,
+      const payload = {
+        name, greeting, farewell,
+        knowledge_base: knowledgeBase,
         voice_gender: voiceGender,
-        greeting, farewell, knowledge_base: knowledgeBase,
+        personality, language,
       };
-
       if (agent) {
-        const updated = await agentAPI.update(agent.id, data);
+        const updated = await agentAPI.update(agent.id, payload);
         setAgent(updated);
       } else {
-        const created = await agentAPI.create(data);
+        const created = await agentAPI.create(payload);
         setAgent(created);
       }
-
-      setIsEditing(false);
-      Alert.alert('Succès', 'Agent sauvegardé !');
+      setEditing(false);
+      Alert.alert('Succès', 'Agent mis à jour');
     } catch (err: any) {
       Alert.alert('Erreur', err.message);
     } finally {
@@ -83,311 +87,292 @@ export default function AgentScreen() {
 
   if (loading) {
     return (
-      <View style={styles.centered}>
-        <ActivityIndicator color={COLORS.primary} size="large" />
+      <View style={s.centered}>
+        <ActivityIndicator color={BLUE} size="large" />
       </View>
     );
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    <ScrollView
+      style={s.container}
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={BLUE} />}
+      contentContainerStyle={s.scroll}
     >
-      <ScrollView showsVerticalScrollIndicator={false}>
-        {/* Header */}
-        <View style={styles.header}>
+      {/* ── Titre ── */}
+      <View style={s.pageHeader}>
+        <Text style={s.pageTitle}>Mon Agent IA</Text>
+        <Text style={s.pageSubtitle}>Configurez votre assistant vocal</Text>
+      </View>
+
+      {/* ── Status card ── */}
+      <View style={s.statusCard}>
+        <View style={s.statusLeft}>
+          <View style={s.agentIconBox}>
+            <Ionicons name="hardware-chip" size={28} color={INDIGO} />
+          </View>
           <View>
-            <Text style={styles.title}>Agent IA</Text>
-            <Text style={styles.subtitle}>
-              {agent ? `@${agent.slug}` : 'Configurez votre agent'}
-            </Text>
+            <Text style={s.agentName}>{agent?.name || 'Aucun agent'}</Text>
+            <View style={s.statusRow}>
+              <View style={[s.statusDot, { backgroundColor: agent ? '#10B981' : '#EF4444' }]} />
+              <Text style={[s.statusText, { color: agent ? '#10B981' : '#EF4444' }]}>
+                {agent ? 'Actif' : 'Non configuré'}
+              </Text>
+            </View>
           </View>
-          <TouchableOpacity
-            style={styles.editBtn}
-            onPress={() => isEditing ? handleSave() : setIsEditing(true)}
-            disabled={saving}
-          >
-            {saving
-              ? <ActivityIndicator color="#fff" size="small" />
-              : <Ionicons
-                  name={isEditing ? 'checkmark-outline' : 'create-outline'}
-                  size={20}
-                  color="#fff"
-                />
-            }
-            <Text style={styles.editBtnText}>
-              {isEditing ? 'Sauvegarder' : 'Modifier'}
-            </Text>
-          </TouchableOpacity>
         </View>
+        <TouchableOpacity style={s.editBtn} onPress={() => setEditing(!editing)}>
+          <Ionicons name={editing ? 'close' : 'pencil-outline'} size={16} color={BLUE} />
+          <Text style={s.editBtnText}>{editing ? 'Annuler' : 'Modifier'}</Text>
+        </TouchableOpacity>
+      </View>
 
-        {/* Status */}
-        {agent && (
-          <View style={[styles.statusBadge, { backgroundColor: agent.is_active ? `${COLORS.success}20` : `${COLORS.error}20` }]}>
-            <View style={[styles.statusDot, { backgroundColor: agent.is_active ? COLORS.success : COLORS.error }]} />
-            <Text style={[styles.statusText, { color: agent.is_active ? COLORS.success : COLORS.error }]}>
-              {agent.is_active ? 'Agent actif' : 'Agent inactif'}
-            </Text>
-          </View>
-        )}
+      {editing ? (
+        /* ── Formulaire ── */
+        <View style={s.formCard}>
 
-        <View style={styles.form}>
-          {/* Nom */}
-          <View style={styles.field}>
-            <Text style={styles.label}>Nom de l'agent</Text>
-            <TextInput
-              style={[styles.input, !isEditing && styles.inputDisabled]}
-              value={name}
-              onChangeText={setName}
-              placeholder="Ex: Sara"
-              placeholderTextColor={COLORS.textSecondary}
-              editable={isEditing}
-            />
-          </View>
+          <Field
+            label="NOM DE L'AGENT"
+            icon="person-outline"
+            value={name}
+            onChangeText={setName}
+            placeholder="Ex: Sophie, Assistant RH..."
+          />
 
-          {/* Langue */}
-          <View style={styles.field}>
-            <Text style={styles.label}>Langue</Text>
-            <View style={styles.optionRow}>
-              {['fr', 'en', 'mg'].map(l => (
-                <TouchableOpacity
-                  key={l}
-                  style={[styles.optionBtn, language === l && styles.optionBtnActive]}
-                  onPress={() => isEditing && setLanguage(l)}
-                >
-                  <Text style={[styles.optionText, language === l && styles.optionTextActive]}>
-                    {l === 'fr' ? '🇫🇷 FR' : l === 'en' ? '🇬🇧 EN' : '🇲🇬 MG'}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+          <Field
+            label="MESSAGE D'ACCUEIL"
+            icon="chatbubble-outline"
+            value={greeting}
+            onChangeText={setGreeting}
+            placeholder="Bonjour, je suis l'assistant de..."
+            multiline
+          />
+
+          <Field
+            label="MESSAGE D'AU REVOIR"
+            icon="chatbubble-ellipses-outline"
+            value={farewell}
+            onChangeText={setFarewell}
+            placeholder="Merci pour votre appel, à bientôt..."
+            multiline
+          />
+
+          <Field
+            label="CONNAISSANCES (ce que l'agent sait sur vous)"
+            icon="document-text-outline"
+            value={knowledgeBase}
+            onChangeText={setKnowledgeBase}
+            placeholder="Je suis Dr. Rakoto, médecin généraliste. Mon cabinet est ouvert du lundi au vendredi de 8h à 17h. Je suis spécialisé en..."
+            multiline
+            tall
+          />
+
+          {/* ── Voix ── */}
+          <View style={s.fieldGroup}>
+            <Text style={s.fieldLabel}>VOIX</Text>
+            <View style={s.toggleRow}>
+              <ToggleBtn
+                label="Féminine"
+                active={voiceGender === 'female'}
+                onPress={() => setVoiceGender('female')}
+              />
+              <ToggleBtn
+                label="Masculine"
+                active={voiceGender === 'male'}
+                onPress={() => setVoiceGender('male')}
+              />
             </View>
           </View>
 
-          {/* Personnalité */}
-          <View style={styles.field}>
-            <Text style={styles.label}>Personnalité</Text>
-            <View style={styles.optionRow}>
-              {([
-                { value: 'friendly', label: 'Amical', icon: 'happy-outline' },
-                { value: 'formal', label: 'Formel', icon: 'briefcase-outline' },
-                { value: 'professional', label: 'Pro', icon: 'ribbon-outline' },
-              ] as const).map(p => (
-                <TouchableOpacity
-                  key={p.value}
-                  style={[styles.optionBtn, personality === p.value && styles.optionBtnActive]}
-                  onPress={() => isEditing && setPersonality(p.value)}
-                >
-                  <Ionicons
-                    name={p.icon}
-                    size={16}
-                    color={personality === p.value ? COLORS.primary : COLORS.textSecondary}
-                  />
-                  <Text style={[styles.optionText, personality === p.value && styles.optionTextActive]}>
-                    {p.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+          {/* ── Personnalité ── */}
+          <View style={s.fieldGroup}>
+            <Text style={s.fieldLabel}>PERSONNALITÉ</Text>
+            <View style={s.toggleRow}>
+              <ToggleBtn label="Amical"         active={personality === 'friendly'}     onPress={() => setPersonality('friendly')} />
+              <ToggleBtn label="Formel"          active={personality === 'formal'}       onPress={() => setPersonality('formal')} />
+              <ToggleBtn label="Professionnel"   active={personality === 'professional'} onPress={() => setPersonality('professional')} />
             </View>
           </View>
 
-          {/* Voix */}
-          <View style={styles.field}>
-            <Text style={styles.label}>Genre de voix</Text>
-            <View style={styles.optionRow}>
-              {([
-                { value: 'female', label: 'Féminine', icon: 'woman-outline' },
-                { value: 'male', label: 'Masculine', icon: 'man-outline' },
-              ] as const).map(v => (
-                <TouchableOpacity
-                  key={v.value}
-                  style={[styles.optionBtn, voiceGender === v.value && styles.optionBtnActive]}
-                  onPress={() => isEditing && setVoiceGender(v.value)}
-                >
-                  <Ionicons
-                    name={v.icon}
-                    size={16}
-                    color={voiceGender === v.value ? COLORS.primary : COLORS.textSecondary}
-                  />
-                  <Text style={[styles.optionText, voiceGender === v.value && styles.optionTextActive]}>
-                    {v.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+          {/* ── Langue ── */}
+          <View style={s.fieldGroup}>
+            <Text style={s.fieldLabel}>LANGUE</Text>
+            <View style={s.toggleRow}>
+              <ToggleBtn label="Français"  active={language === 'fr'} onPress={() => setLanguage('fr')} />
+              <ToggleBtn label="Malagasy"  active={language === 'mg'} onPress={() => setLanguage('mg')} />
+              <ToggleBtn label="English"   active={language === 'en'} onPress={() => setLanguage('en')} />
             </View>
           </View>
 
-          {/* Message d'accueil */}
-          <View style={styles.field}>
-            <Text style={styles.label}>Message d'accueil</Text>
-            <TextInput
-              style={[styles.input, styles.textarea, !isEditing && styles.inputDisabled]}
-              value={greeting}
-              onChangeText={setGreeting}
-              placeholder="Ex: Bonjour, je suis Sara, comment puis-je vous aider ?"
-              placeholderTextColor={COLORS.textSecondary}
-              multiline
-              numberOfLines={3}
-              editable={isEditing}
-            />
+          {/* ── Bouton save ── */}
+          <View style={s.saveWrapper}>
+            <View style={s.saveShadow} />
+            <TouchableOpacity style={s.saveBtn} onPress={handleSave} disabled={saving}>
+              {saving
+                ? <ActivityIndicator color="#fff" size="small" />
+                : <>
+                    <Ionicons name="checkmark" size={18} color="#fff" />
+                    <Text style={s.saveBtnText}>SAUVEGARDER</Text>
+                  </>
+              }
+            </TouchableOpacity>
           </View>
 
-          {/* Message d'au revoir */}
-          <View style={styles.field}>
-            <Text style={styles.label}>Message d'au revoir</Text>
-            <TextInput
-              style={[styles.input, styles.textarea, !isEditing && styles.inputDisabled]}
-              value={farewell}
-              onChangeText={setFarewell}
-              placeholder="Ex: Merci et bonne journée !"
-              placeholderTextColor={COLORS.textSecondary}
-              multiline
-              numberOfLines={2}
-              editable={isEditing}
-            />
-          </View>
-
-          {/* Base de connaissance */}
-          <View style={styles.field}>
-            <Text style={styles.label}>Base de connaissance</Text>
-            <Text style={styles.hint}>
-              Décrivez votre entreprise, horaires, services, FAQ...
-            </Text>
-            <TextInput
-              style={[styles.input, styles.textareaLarge, !isEditing && styles.inputDisabled]}
-              value={knowledgeBase}
-              onChangeText={setKnowledgeBase}
-              placeholder="Ex: Nous sommes un restaurant ouvert du lundi au samedi de 12h à 22h. Nos spécialités sont..."
-              placeholderTextColor={COLORS.textSecondary}
-              multiline
-              numberOfLines={8}
-              editable={isEditing}
-            />
-          </View>
-
-          {isEditing && (
-            <View style={styles.actions}>
-              <TouchableOpacity
-                style={styles.cancelBtn}
-                onPress={() => {
-                  if (agent) fillForm(agent);
-                  setIsEditing(false);
-                }}
-              >
-                <Text style={styles.cancelText}>Annuler</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.saveBtn, saving && styles.saveBtnDisabled]}
-                onPress={handleSave}
-                disabled={saving}
-              >
-                {saving
-                  ? <ActivityIndicator color="#fff" size="small" />
-                  : <>
-                      <Ionicons name="checkmark-outline" size={18} color="#fff" />
-                      <Text style={styles.saveText}>Sauvegarder</Text>
-                    </>
-                }
-              </TouchableOpacity>
-            </View>
+        </View>
+      ) : (
+        /* ── Lecture ── */
+        <View style={s.infoCard}>
+          <InfoRow icon="person-outline"             color={INDIGO}    label="Nom"            value={agent?.name          || '—'} />
+          <InfoRow icon="mic-outline"                color={BLUE}      label="Voix"           value={agent?.voice_gender === 'female' ? 'Féminine' : 'Masculine'} border />
+          <InfoRow icon="happy-outline"              color="#F59E0B"   label="Personnalité"   value={
+            agent?.personality === 'friendly' ? 'Amical' :
+            agent?.personality === 'formal'   ? 'Formel' : 'Professionnel'
+          } border />
+          <InfoRow icon="language-outline"           color="#10B981"   label="Langue"         value={agent?.language || '—'} border />
+          <InfoRow icon="chatbubble-outline"         color={BLUE}      label="Accueil"        value={agent?.greeting      || '—'} border />
+          <InfoRow icon="document-text-outline"      color="#10B981"   label="Connaissances"  value={agent?.knowledge_base || '—'} border multiline />
+          {agent?.slug && (
+            <InfoRow icon="link-outline"             color="#F59E0B"   label="Slug"           value={agent.slug} border />
           )}
         </View>
+      )}
 
-        <View style={{ height: 24 }} />
-      </ScrollView>
-    </KeyboardAvoidingView>
+      <View style={{ height: 32 }} />
+    </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background, paddingHorizontal: 20 },
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.background },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingTop: 60,
-    paddingBottom: 20,
+// ── Composants ────────────────────────────────────────
+
+function Field({ label, icon, value, onChangeText, placeholder, multiline, tall }: {
+  label: string; icon: string; value: string;
+  onChangeText: (t: string) => void;
+  placeholder: string; multiline?: boolean; tall?: boolean;
+}) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <View style={f.container}>
+      <Text style={f.label}>{label}</Text>
+      <View style={[
+        f.wrapper,
+        focused && f.wrapperFocused,
+        multiline && f.wrapperMulti,
+        tall && f.wrapperTall,
+      ]}>
+        <Ionicons name={icon as any} size={16} color={focused ? BLUE : '#3A4A5A'} style={f.icon} />
+        <TextInput
+          style={[f.input, (multiline || tall) && f.inputMulti, tall && f.inputTall]}
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={placeholder}
+          placeholderTextColor="#2A3A4A"
+          multiline={multiline || tall}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          underlineColorAndroid="transparent"
+        />
+      </View>
+    </View>
+  );
+}
+
+function ToggleBtn({ label, active, onPress }: {
+  label: string; active: boolean; onPress: () => void;
+}) {
+  return (
+    <TouchableOpacity
+      style={[tb.btn, active && tb.btnActive]}
+      onPress={onPress}
+    >
+      <Text style={[tb.label, active && tb.labelActive]}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
+function InfoRow({ icon, color, label, value, border, multiline }: {
+  icon: string; color: string; label: string;
+  value: string; border?: boolean; multiline?: boolean;
+}) {
+  return (
+    <View style={[ir.row, border && ir.border]}>
+      <View style={[ir.iconBox, { backgroundColor: `${color}15` }]}>
+        <Ionicons name={icon as any} size={16} color={color} />
+      </View>
+      <View style={ir.text}>
+        <Text style={ir.label}>{label}</Text>
+        <Text style={ir.value} numberOfLines={multiline ? undefined : 2}>{value}</Text>
+      </View>
+    </View>
+  );
+}
+
+// ── Styles ─────────────────────────────────────────────
+
+const s = StyleSheet.create({
+  container:   { flex: 1, backgroundColor: BG },
+  centered:    { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: BG },
+  scroll:      { paddingBottom: 40 },
+
+  pageHeader:   { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 16 },
+  pageTitle:    { fontSize: 22, fontWeight: '800', color: '#FFFFFF' },
+  pageSubtitle: { fontSize: 12, color: '#3A4A5A', marginTop: 2, fontWeight: '600' },
+
+  statusCard: {
+    marginHorizontal: 20, marginBottom: 16,
+    backgroundColor: SURFACE, borderRadius: 16, padding: 16,
+    borderWidth: 1, borderColor: BORDER,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
   },
-  title: { fontSize: 24, fontWeight: 'bold', color: COLORS.text },
-  subtitle: { fontSize: 13, color: COLORS.textSecondary, marginTop: 2 },
-  editBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: COLORS.primary,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 10,
-  },
-  editBtnText: { color: '#fff', fontSize: 14, fontWeight: '600' },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 10,
-    marginBottom: 20,
-    alignSelf: 'flex-start',
-  },
-  statusDot: { width: 8, height: 8, borderRadius: 4 },
-  statusText: { fontSize: 13, fontWeight: '600' },
-  form: { gap: 20 },
-  field: { gap: 8 },
-  label: { fontSize: 14, color: COLORS.textSecondary, fontWeight: '600' },
-  hint: { fontSize: 12, color: COLORS.textSecondary, marginTop: -4 },
-  input: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 12,
-    padding: 14,
-    fontSize: 15,
-    color: COLORS.text,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  inputDisabled: { opacity: 0.7 },
-  textarea: { height: 80, textAlignVertical: 'top' },
-  textareaLarge: { height: 160, textAlignVertical: 'top' },
-  optionRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  optionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 10,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  optionBtnActive: {
-    borderColor: COLORS.primary,
-    backgroundColor: `${COLORS.primary}20`,
-  },
-  optionText: { fontSize: 13, color: COLORS.textSecondary, fontWeight: '500' },
-  optionTextActive: { color: COLORS.primary },
-  actions: { flexDirection: 'row', gap: 12, marginTop: 8 },
-  cancelBtn: {
-    flex: 1,
-    padding: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  cancelText: { color: COLORS.textSecondary, fontSize: 15, fontWeight: '600' },
-  saveBtn: {
-    flex: 2,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    padding: 14,
-    borderRadius: 12,
-    backgroundColor: COLORS.primary,
-  },
-  saveBtnDisabled: { opacity: 0.6 },
-  saveText: { color: '#fff', fontSize: 15, fontWeight: '600' },
+  statusLeft:   { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  agentIconBox: { width: 52, height: 52, borderRadius: 14, backgroundColor: `${INDIGO}20`, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: `${INDIGO}30` },
+  agentName:    { fontSize: 16, fontWeight: '800', color: '#E2E8F0' },
+  statusRow:    { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
+  statusDot:    { width: 6, height: 6, borderRadius: 3 },
+  statusText:   { fontSize: 12, fontWeight: '600' },
+  editBtn:      { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: `${BLUE}15`, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, borderWidth: 1, borderColor: `${BLUE}30` },
+  editBtnText:  { fontSize: 12, color: BLUE, fontWeight: '700' },
+
+  formCard:    { marginHorizontal: 20, backgroundColor: SURFACE, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: BORDER, gap: 16 },
+
+  fieldGroup:  { gap: 8 },
+  fieldLabel:  { fontSize: 10, fontWeight: '800', color: '#3A4A5A', letterSpacing: 1 },
+  toggleRow:   { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+
+  saveWrapper: { height: 58, position: 'relative', marginTop: 4 },
+  saveShadow:  { position: 'absolute', bottom: 0, left: 0, right: 0, height: 58, borderRadius: 14, backgroundColor: '#0A6A9A' },
+  saveBtn:     { position: 'absolute', top: 0, left: 0, right: 0, height: 54, backgroundColor: BLUE, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  saveBtnText: { color: '#fff', fontSize: 14, fontWeight: '800', letterSpacing: 1 },
+
+  infoCard:    { marginHorizontal: 20, backgroundColor: SURFACE, borderRadius: 16, borderWidth: 1, borderColor: BORDER, overflow: 'hidden' },
+});
+
+const f = StyleSheet.create({
+  container:    { gap: 6 },
+  label:        { fontSize: 10, fontWeight: '800', color: '#3A4A5A', letterSpacing: 1 },
+  wrapper:      { flexDirection: 'row', alignItems: 'center', backgroundColor: '#0F1724', borderRadius: 12, borderWidth: 1, borderColor: BORDER, paddingHorizontal: 12, minHeight: 48 },
+  wrapperFocused:{ borderColor: BLUE, backgroundColor: `${BLUE}08` },
+  wrapperMulti: { alignItems: 'flex-start', paddingVertical: 12 },
+  wrapperTall:  { alignItems: 'flex-start', paddingVertical: 12 },
+  icon:         { marginRight: 8, marginTop: 2 },
+  input:        { flex: 1, fontSize: 14, color: '#E2E8F0', paddingVertical: 12 },
+  inputMulti:   { minHeight: 80, textAlignVertical: 'top' },
+  inputTall:    { minHeight: 140, textAlignVertical: 'top' },
+});
+
+const tb = StyleSheet.create({
+  btn:        { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, backgroundColor: '#0F1724', borderWidth: 1, borderColor: BORDER },
+  btnActive:  { backgroundColor: `${BLUE}20`, borderColor: BLUE },
+  label:      { fontSize: 12, color: '#3A4A5A', fontWeight: '600' },
+  labelActive:{ color: BLUE, fontWeight: '700' },
+});
+
+const ir = StyleSheet.create({
+  row:    { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, gap: 12 },
+  border: { borderTopWidth: 1, borderTopColor: BORDER },
+  iconBox:{ width: 36, height: 36, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
+  text:   { flex: 1, gap: 2 },
+  label:  { fontSize: 10, color: '#3A4A5A', fontWeight: '700', letterSpacing: 0.5 },
+  value:  { fontSize: 14, color: '#E2E8F0', fontWeight: '600' },
 });

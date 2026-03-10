@@ -1,147 +1,197 @@
-import { useState, useEffect, useCallback } from 'react';
 import {
-  View, Text, StyleSheet, FlatList,
-  ActivityIndicator, RefreshControl
+  View, Text, StyleSheet, ScrollView,
+  TouchableOpacity, Alert
 } from 'react-native';
+import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { callAPI } from '../../services/api';
-import { Call } from '../../types';
-import { COLORS } from '../../constants';
+import { useAuth } from '../../hooks/useAuth';
 
-export default function HistoryScreen() {
-  const [calls, setCalls] = useState<Call[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+const BLUE   = '#1CB0F6';
+const INDIGO = '#6366F1';
+const BG     = '#0D0D1A';
+const SURFACE= '#131B2A';
+const BORDER = '#1E2D40';
 
-  async function load() {
-    try {
-      const data = await callAPI.getHistory();
-      setCalls(data.calls || []);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }
+export default function ProfileScreen() {
+  const router = useRouter();
+  const { user, logout } = useAuth();
 
-  useEffect(() => { load(); }, []);
-
-  const onRefresh = useCallback(() => {
-    setRefreshing(true);
-    load();
-  }, []);
-
-  function formatDuration(sec: number) {
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    return m > 0 ? `${m}m ${s}s` : `${s}s`;
-  }
-
-  function formatDate(dateStr: string) {
-    return new Date(dateStr).toLocaleDateString('fr-FR', {
-      day: '2-digit', month: 'short',
-      hour: '2-digit', minute: '2-digit',
-    });
-  }
-
-  if (loading) {
-    return (
-      <View style={styles.centered}>
-        <ActivityIndicator color={COLORS.primary} size="large" />
-      </View>
+  async function handleLogout() {
+    Alert.alert(
+      'Déconnexion',
+      'Êtes-vous sûr de vouloir vous déconnecter ?',
+      [
+        { text: 'Annuler', style: 'cancel' },
+        {
+          text: 'Déconnexion',
+          style: 'destructive',
+          onPress: async () => {
+            await logout();
+            router.replace('/(auth)/landing');
+          },
+        },
+      ]
     );
   }
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Historique</Text>
-        <Text style={styles.subtitle}>{calls.length} appel{calls.length > 1 ? 's' : ''}</Text>
+    <ScrollView
+      style={s.container}
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={s.scroll}
+    >
+      {/* ── Titre ── */}
+      <View style={s.pageHeader}>
+        <Text style={s.pageTitle}>Profil</Text>
+        <Text style={s.pageSubtitle}>Gérez votre compte</Text>
       </View>
 
-      {calls.length === 0 ? (
-        <View style={styles.empty}>
-          <Ionicons name="time-outline" size={64} color={COLORS.border} />
-          <Text style={styles.emptyTitle}>Aucun appel</Text>
-          <Text style={styles.emptySubtitle}>
-            Vos appels apparaîtront ici après votre première conversation
+      {/* ── Avatar + infos ── */}
+      <View style={s.profileCard}>
+        <View style={s.avatar}>
+          <Text style={s.avatarText}>
+            {user?.full_name?.charAt(0).toUpperCase() || 'U'}
           </Text>
         </View>
-      ) : (
-        <FlatList
-          data={calls}
-          keyExtractor={item => item.id}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />
-          }
-          contentContainerStyle={{ paddingBottom: 24 }}
-          renderItem={({ item }) => (
-            <View style={styles.callCard}>
-              <View style={styles.callIconContainer}>
-                <Ionicons name="call-outline" size={20} color={COLORS.primary} />
-              </View>
-              <View style={styles.callInfo}>
-                <Text style={styles.callTopic}>
-                  {item.main_topic || 'Appel vocal'}
-                </Text>
-                <Text style={styles.callDate}>{formatDate(item.started_at)}</Text>
-                {item.summary ? (
-                  <Text style={styles.callSummary} numberOfLines={2}>
-                    {item.summary}
-                  </Text>
-                ) : null}
-              </View>
-              <View style={styles.callMeta}>
-                <Ionicons name="time-outline" size={12} color={COLORS.textSecondary} />
-                <Text style={styles.callDuration}>{formatDuration(item.duration_sec)}</Text>
-              </View>
-            </View>
-          )}
-        />
-      )}
+        <View style={s.profileInfo}>
+          <Text style={s.profileName}>{user?.full_name}</Text>
+          <Text style={s.profileEmail}>{user?.email}</Text>
+          <View style={s.roleBadge}>
+            <Ionicons name="person-outline" size={11} color={BLUE} />
+            <Text style={s.roleBadgeText}>Client</Text>
+          </View>
+        </View>
+      </View>
+
+      {/* ── Infos compte ── */}
+      <View style={s.sectionRow}>
+        <Text style={s.sectionTitle}>MON COMPTE</Text>
+        <View style={s.sectionLine} />
+      </View>
+
+      <View style={s.infoCard}>
+        <InfoRow icon="person-outline"  color={INDIGO} label="Nom complet" value={user?.full_name || '—'} />
+        <InfoRow icon="mail-outline"    color={BLUE}   label="Email"       value={user?.email    || '—'} border />
+        <InfoRow icon="shield-outline"  color="#10B981" label="Rôle"       value="Client"                border />
+      </View>
+
+      {/* ── Actions ── */}
+      <View style={s.sectionRow}>
+        <Text style={s.sectionTitle}>ACTIONS</Text>
+        <View style={s.sectionLine} />
+      </View>
+
+      <View style={s.actionsCard}>
+        <TouchableOpacity style={s.actionRow}>
+          <View style={[s.actionIcon, { backgroundColor: `${BLUE}15` }]}>
+            <Ionicons name="lock-closed-outline" size={18} color={BLUE} />
+          </View>
+          <Text style={s.actionText}>Changer le mot de passe</Text>
+          <Ionicons name="chevron-forward" size={14} color="#2A3A4A" />
+        </TouchableOpacity>
+
+        <View style={s.actionDivider} />
+
+        <TouchableOpacity style={s.actionRow}>
+          <View style={[s.actionIcon, { backgroundColor: '#10B98115' }]}>
+            <Ionicons name="notifications-outline" size={18} color="#10B981" />
+          </View>
+          <Text style={s.actionText}>Notifications</Text>
+          <Ionicons name="chevron-forward" size={14} color="#2A3A4A" />
+        </TouchableOpacity>
+
+        <View style={s.actionDivider} />
+
+        <TouchableOpacity style={[s.actionRow, s.logoutRow]} onPress={handleLogout}>
+          <View style={[s.actionIcon, { backgroundColor: '#EF444415' }]}>
+            <Ionicons name="log-out-outline" size={18} color="#EF4444" />
+          </View>
+          <Text style={[s.actionText, { color: '#EF4444' }]}>Déconnexion</Text>
+          <Ionicons name="chevron-forward" size={14} color="#EF444450" />
+        </TouchableOpacity>
+      </View>
+
+      {/* ── Version ── */}
+      <Text style={s.version}>VoiceDesk v1.0.0</Text>
+
+      <View style={{ height: 32 }} />
+    </ScrollView>
+  );
+}
+
+function InfoRow({ icon, color, label, value, border }: {
+  icon: string; color: string; label: string; value: string; border?: boolean;
+}) {
+  return (
+    <View style={[ir.row, border && ir.border]}>
+      <View style={[ir.iconBox, { backgroundColor: `${color}15` }]}>
+        <Ionicons name={icon as any} size={16} color={color} />
+      </View>
+      <View style={ir.text}>
+        <Text style={ir.label}>{label}</Text>
+        <Text style={ir.value}>{value}</Text>
+      </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background, paddingHorizontal: 20 },
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.background },
-  header: { paddingTop: 60, paddingBottom: 20 },
-  title: { fontSize: 24, fontWeight: 'bold', color: COLORS.text },
-  subtitle: { fontSize: 13, color: COLORS.textSecondary, marginTop: 2 },
-  empty: {
-    flex: 1, justifyContent: 'center',
-    alignItems: 'center', gap: 12,
-    paddingHorizontal: 40,
+const s = StyleSheet.create({
+  container: { flex: 1, backgroundColor: BG },
+  scroll:    { paddingBottom: 24 },
+
+  pageHeader:  { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 16 },
+  pageTitle:   { fontSize: 22, fontWeight: '800', color: '#FFFFFF' },
+  pageSubtitle:{ fontSize: 12, color: '#3A4A5A', marginTop: 2, fontWeight: '600' },
+
+  profileCard: {
+    marginHorizontal: 20, marginBottom: 24,
+    backgroundColor: SURFACE,
+    borderRadius: 16, padding: 20,
+    borderWidth: 1, borderColor: BORDER,
+    flexDirection: 'row', alignItems: 'center', gap: 16,
   },
-  emptyTitle: { fontSize: 18, fontWeight: 'bold', color: COLORS.text },
-  emptySubtitle: {
-    fontSize: 14, color: COLORS.textSecondary,
-    textAlign: 'center', lineHeight: 20,
+  avatar: {
+    width: 64, height: 64, borderRadius: 20,
+    backgroundColor: `${INDIGO}20`,
+    justifyContent: 'center', alignItems: 'center',
+    borderWidth: 2, borderColor: `${INDIGO}40`,
   },
-  callCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    backgroundColor: COLORS.surface,
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+  avatarText:  { fontSize: 26, fontWeight: '900', color: INDIGO },
+  profileInfo: { flex: 1, gap: 4 },
+  profileName: { fontSize: 17, fontWeight: '800', color: '#FFFFFF' },
+  profileEmail:{ fontSize: 13, color: '#4A5568' },
+  roleBadge:   { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', backgroundColor: `${BLUE}15`, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderColor: `${BLUE}25`, marginTop: 2 },
+  roleBadgeText:{ fontSize: 10, color: BLUE, fontWeight: '700' },
+
+  sectionRow:  { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, marginBottom: 10 },
+  sectionTitle:{ fontSize: 10, fontWeight: '800', color: '#2A3A4A', letterSpacing: 2 },
+  sectionLine: { flex: 1, height: 1, backgroundColor: SURFACE },
+
+  infoCard: {
+    marginHorizontal: 20, backgroundColor: SURFACE,
+    borderRadius: 14, borderWidth: 1, borderColor: BORDER,
+    overflow: 'hidden', marginBottom: 24,
   },
-  callIconContainer: {
-    width: 40, height: 40,
-    borderRadius: 10,
-    backgroundColor: `${COLORS.primary}20`,
-    justifyContent: 'center',
-    alignItems: 'center',
+
+  actionsCard: {
+    marginHorizontal: 20, backgroundColor: SURFACE,
+    borderRadius: 14, borderWidth: 1, borderColor: BORDER,
+    overflow: 'hidden', marginBottom: 24,
   },
-  callInfo: { flex: 1, gap: 4 },
-  callTopic: { fontSize: 14, fontWeight: '600', color: COLORS.text },
-  callDate: { fontSize: 12, color: COLORS.textSecondary },
-  callSummary: { fontSize: 12, color: COLORS.textSecondary, lineHeight: 18, marginTop: 4 },
-  callMeta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
-  callDuration: { fontSize: 12, color: COLORS.textSecondary },
+  actionRow:    { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, gap: 12 },
+  logoutRow:    {},
+  actionDivider:{ height: 1, backgroundColor: BORDER },
+  actionIcon:   { width: 36, height: 36, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
+  actionText:   { flex: 1, fontSize: 14, fontWeight: '600', color: '#E2E8F0' },
+
+  version: { textAlign: 'center', fontSize: 11, color: '#2A3A4A', marginBottom: 8 },
+});
+
+const ir = StyleSheet.create({
+  row:    { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, gap: 12 },
+  border: { borderTopWidth: 1, borderTopColor: BORDER },
+  iconBox:{ width: 36, height: 36, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
+  text:   { flex: 1, gap: 2 },
+  label:  { fontSize: 10, color: '#3A4A5A', fontWeight: '700', letterSpacing: 0.5 },
+  value:  { fontSize: 14, color: '#E2E8F0', fontWeight: '600' },
 });

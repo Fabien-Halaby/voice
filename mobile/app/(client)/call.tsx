@@ -1,282 +1,184 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity,
-  Alert, ActivityIndicator, Animated
+  View, Text, StyleSheet, FlatList,
+  TouchableOpacity, ActivityIndicator, RefreshControl
 } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { callAPI, agentAPI } from '../../services/api';
-import { COLORS, LIVEKIT_URL } from '../../constants';
+import { callAPI } from '../../services/api';
+import { Call } from '../../types';
 
-type CallState = 'idle' | 'connecting' | 'active' | 'ending';
+const BLUE   = '#1CB0F6';
+const BG     = '#0D0D1A';
+const SURFACE= '#131B2A';
+const BORDER = '#1E2D40';
 
-export default function CallScreen() {
-  const { slug } = useLocalSearchParams<{ slug?: string }>();
-  const [callState, setCallState] = useState<CallState>('idle');
-  const [callId, setCallId] = useState<string | null>(null);
-  const [agentName, setAgentName] = useState('Assistant IA');
-  const [duration, setDuration] = useState(0);
-  const [isMuted, setIsMuted] = useState(false);
-  const pulseAnim = useRef(new Animated.Value(1)).current;
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+const MOCK: Call[] = [
+  {
+    id: '1', main_topic: 'Réservation table',
+    started_at: new Date(Date.now() - 3600000).toISOString(), ended_at: '',
+    duration_sec: 68, sentiment: 'positive', was_escalated: false,
+    summary: 'Réservation confirmée pour 4 personnes.',
+    agent_id: '', client_id: '', company_id: '1', transcript: '',
+  },
+  {
+    id: '2', main_topic: 'Support technique',
+    started_at: new Date(Date.now() - 86400000).toISOString(), ended_at: '',
+    duration_sec: 187, sentiment: 'neutral', was_escalated: false,
+    summary: 'Problème résolu après diagnostic.',
+    agent_id: '', client_id: '', company_id: '2', transcript: '',
+  },
+  {
+    id: '3', main_topic: 'Demande de renseignement',
+    started_at: new Date(Date.now() - 172800000).toISOString(), ended_at: '',
+    duration_sec: 45, sentiment: 'positive', was_escalated: false,
+    summary: 'Client satisfait.',
+    agent_id: '', client_id: '', company_id: '3', transcript: '',
+  },
+];
 
-  // Animation pulse quand appel actif
-  useEffect(() => {
-    if (callState === 'active') {
-      Animated.loop(
-        Animated.sequence([
-          Animated.timing(pulseAnim, { toValue: 1.15, duration: 800, useNativeDriver: true }),
-          Animated.timing(pulseAnim, { toValue: 1, duration: 800, useNativeDriver: true }),
-        ])
-      ).start();
+export default function ClientCallsScreen() {
+  const [calls, setCalls] = useState<Call[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-      timerRef.current = setInterval(() => {
-        setDuration(d => d + 1);
-      }, 1000);
-    } else {
-      pulseAnim.setValue(1);
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-        timerRef.current = null;
-      }
-    }
-
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [callState]);
-
-  // Charger l'agent si slug fourni
-  useEffect(() => {
-    if (slug) {
-      agentAPI.getPublic(slug).then(agent => {
-        if (agent.name) setAgentName(agent.name);
-      }).catch(() => {});
-    }
-  }, [slug]);
-
-  async function handleStartCall() {
-    setCallState('connecting');
+  async function load() {
     try {
-      // Récupérer l'agent
-      let agentId: string;
-
-      if (slug) {
-        const publicAgent = await agentAPI.getPublic(slug);
-        agentId = publicAgent.id!;
-        if (publicAgent.name) setAgentName(publicAgent.name);
-      } else {
-        // Pas de slug → chercher un agent disponible
-        Alert.alert(
-          'Lien requis',
-          'Pour démarrer un appel, utilisez le lien fourni par votre prestataire.',
-          [{ text: 'OK', onPress: () => setCallState('idle') }]
-        );
-        return;
-      }
-
-      const result = await callAPI.start(agentId);
-      setCallId(result.call_id);
-
-      // TODO: Connecter à LiveKit avec result.token et result.livekit_url
-      // Pour l'instant on simule la connexion
-      setTimeout(() => {
-        setCallState('active');
-      }, 1500);
-
-    } catch (err: any) {
-      Alert.alert('Erreur', err.message || 'Impossible de démarrer l\'appel');
-      setCallState('idle');
+      const data = await callAPI.getHistory();
+      setCalls(data.calls || []);
+    } catch {
+      setCalls(MOCK);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
     }
   }
 
-  async function handleEndCall() {
-    setCallState('ending');
-    try {
-      if (callId) {
-        await callAPI.end(callId);
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setCallState('idle');
-      setCallId(null);
-      setDuration(0);
-      setIsMuted(false);
+  useEffect(() => { load(); }, []);
+  const onRefresh = useCallback(() => { setRefreshing(true); load(); }, []);
+
+  function getSentiment(sentiment: string) {
+    switch (sentiment) {
+      case 'positive': return { color: '#10B981', icon: 'happy'         as any, label: 'Positif' };
+      case 'negative': return { color: '#EF4444', icon: 'sad'           as any, label: 'Négatif' };
+      default:         return { color: '#F59E0B', icon: 'remove-circle' as any, label: 'Neutre'  };
     }
   }
 
   function formatDuration(sec: number) {
-    const m = Math.floor(sec / 60).toString().padStart(2, '0');
-    const s = (sec % 60).toString().padStart(2, '0');
-    return `${m}:${s}`;
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return m > 0 ? `${m}m ${s}s` : `${s}s`;
+  }
+
+  function formatDate(dateStr: string) {
+    return new Date(dateStr).toLocaleDateString('fr-FR', {
+      day: '2-digit', month: 'short',
+      hour: '2-digit', minute: '2-digit',
+    });
+  }
+
+  if (loading) {
+    return (
+      <View style={s.centered}>
+        <ActivityIndicator color={BLUE} size="large" />
+      </View>
+    );
   }
 
   return (
-    <View style={styles.container}>
-
-      {/* Status */}
-      <View style={styles.statusContainer}>
-        <Text style={styles.statusText}>
-          {callState === 'idle' && 'Prêt à appeler'}
-          {callState === 'connecting' && 'Connexion en cours...'}
-          {callState === 'active' && 'Appel en cours'}
-          {callState === 'ending' && 'Fin de l\'appel...'}
-        </Text>
-        {callState === 'active' && (
-          <Text style={styles.duration}>{formatDuration(duration)}</Text>
-        )}
-      </View>
-
-      {/* Avatar agent */}
-      <View style={styles.avatarSection}>
-        <Animated.View style={[
-          styles.pulseRing,
-          callState === 'active' && { transform: [{ scale: pulseAnim }] }
-        ]}>
-          <View style={styles.avatar}>
-            <Ionicons name="mic" size={52} color="#fff" />
-          </View>
-        </Animated.View>
-        <Text style={styles.agentName}>{agentName}</Text>
-        <Text style={styles.agentSubtitle}>Assistant vocal IA</Text>
-      </View>
-
-      {/* Contrôles */}
-      <View style={styles.controls}>
-        {callState === 'active' && (
-          <TouchableOpacity
-            style={[styles.controlBtn, isMuted && styles.controlBtnActive]}
-            onPress={() => setIsMuted(!isMuted)}
-          >
-            <Ionicons
-              name={isMuted ? 'mic-off-outline' : 'mic-outline'}
-              size={24}
-              color={isMuted ? COLORS.error : COLORS.text}
-            />
-            <Text style={styles.controlLabel}>{isMuted ? 'Muet' : 'Micro'}</Text>
-          </TouchableOpacity>
-        )}
-
-        {/* Bouton principal */}
-        {(callState === 'idle') && (
-          <TouchableOpacity style={styles.callButton} onPress={handleStartCall}>
-            <Ionicons name="call" size={36} color="#fff" />
-          </TouchableOpacity>
-        )}
-
-        {callState === 'connecting' && (
-          <View style={[styles.callButton, styles.callButtonConnecting]}>
-            <ActivityIndicator color="#fff" size="large" />
+    <View style={s.container}>
+      <FlatList
+        data={calls}
+        keyExtractor={item => item.id}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={BLUE} />}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={s.list}
+        ListHeaderComponent={() => (
+          <View style={s.pageHeader}>
+            <Text style={s.pageTitle}>Mes appels</Text>
+            <Text style={s.pageSubtitle}>{calls.length} appel{calls.length > 1 ? 's' : ''}</Text>
           </View>
         )}
-
-        {callState === 'active' && (
-          <TouchableOpacity
-            style={[styles.callButton, styles.callButtonEnd]}
-            onPress={handleEndCall}
-          >
-            <Ionicons name="call" size={36} color="#fff" style={{ transform: [{ rotate: '135deg' }] }} />
-          </TouchableOpacity>
-        )}
-
-        {callState === 'ending' && (
-          <View style={[styles.callButton, styles.callButtonConnecting]}>
-            <ActivityIndicator color="#fff" size="large" />
+        ListEmptyComponent={() => (
+          <View style={s.empty}>
+            <View style={s.emptyIconBox}>
+              <Ionicons name="call-outline" size={32} color="#2A3A4A" />
+            </View>
+            <Text style={s.emptyTitle}>Aucun appel</Text>
+            <Text style={s.emptySubtitle}>
+              Vos appels apparaîtront ici après votre première conversation
+            </Text>
           </View>
         )}
-
-        {callState === 'active' && (
-          <View style={styles.controlBtn}>
-            <Ionicons name="volume-high-outline" size={24} color={COLORS.text} />
-            <Text style={styles.controlLabel}>Son</Text>
-          </View>
-        )}
-      </View>
-
-      {callState === 'idle' && (
-        <Text style={styles.hint}>
-          Appuyez pour démarrer la conversation avec l'assistant IA
-        </Text>
-      )}
+        renderItem={({ item }) => {
+          const sentiment = getSentiment(item.sentiment);
+          return (
+            <View style={s.card}>
+              <View style={[s.sentimentBar, { backgroundColor: sentiment.color }]} />
+              <View style={s.cardContent}>
+                <View style={s.cardMain}>
+                  <View style={[s.sentimentBox, { backgroundColor: `${sentiment.color}15` }]}>
+                    <Ionicons name={sentiment.icon} size={16} color={sentiment.color} />
+                  </View>
+                  <View style={s.cardInfo}>
+                    <Text style={s.cardTopic} numberOfLines={1}>
+                      {item.main_topic || 'Appel sans sujet'}
+                    </Text>
+                    <View style={s.cardMeta}>
+                      <Ionicons name="time-outline" size={10} color="#3A4A5A" />
+                      <Text style={s.metaText}>{formatDuration(item.duration_sec)}</Text>
+                      <Text style={s.metaDot}>·</Text>
+                      <Text style={s.metaText}>{formatDate(item.started_at)}</Text>
+                    </View>
+                  </View>
+                  <View style={[s.sentimentPill, {
+                    backgroundColor: `${sentiment.color}12`,
+                    borderColor: `${sentiment.color}25`,
+                  }]}>
+                    <View style={[s.dot, { backgroundColor: sentiment.color }]} />
+                    <Text style={[s.pillText, { color: sentiment.color }]}>
+                      {sentiment.label}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            </View>
+          );
+        }}
+      />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-    justifyContent: 'space-between',
-    paddingHorizontal: 24,
-    paddingTop: 80,
-    paddingBottom: 60,
+const s = StyleSheet.create({
+  container: { flex: 1, backgroundColor: BG },
+  centered:  { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: BG },
+  list:      { paddingBottom: 100 },
+
+  pageHeader:  { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 16 },
+  pageTitle:   { fontSize: 22, fontWeight: '800', color: '#FFFFFF' },
+  pageSubtitle:{ fontSize: 12, color: '#3A4A5A', marginTop: 2, fontWeight: '600' },
+
+  card: {
+    flexDirection: 'row', backgroundColor: SURFACE,
+    borderRadius: 12, marginHorizontal: 20, marginBottom: 8,
+    borderWidth: 1, borderColor: BORDER, overflow: 'hidden',
   },
-  statusContainer: { alignItems: 'center', gap: 8 },
-  statusText: { fontSize: 16, color: COLORS.textSecondary, fontWeight: '500' },
-  duration: { fontSize: 32, fontWeight: 'bold', color: COLORS.text },
-  avatarSection: { alignItems: 'center', gap: 16 },
-  pulseRing: {
-    width: 160, height: 160,
-    borderRadius: 80,
-    backgroundColor: `${COLORS.primary}20`,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  avatar: {
-    width: 120, height: 120,
-    borderRadius: 60,
-    backgroundColor: COLORS.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  agentName: { fontSize: 24, fontWeight: 'bold', color: COLORS.text },
-  agentSubtitle: { fontSize: 14, color: COLORS.textSecondary },
-  controls: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 32,
-  },
-  callButton: {
-    width: 80, height: 80,
-    borderRadius: 40,
-    backgroundColor: COLORS.success,
-    justifyContent: 'center',
-    alignItems: 'center',
-    elevation: 8,
-    shadowColor: COLORS.success,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
-  },
-  callButtonEnd: {
-    backgroundColor: COLORS.error,
-    shadowColor: COLORS.error,
-  },
-  callButtonConnecting: {
-    backgroundColor: COLORS.warning,
-    shadowColor: COLORS.warning,
-  },
-  controlBtn: {
-    width: 56, height: 56,
-    borderRadius: 28,
-    backgroundColor: COLORS.surface,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 4,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  controlBtnActive: {
-    backgroundColor: `${COLORS.error}20`,
-    borderColor: COLORS.error,
-  },
-  controlLabel: { fontSize: 9, color: COLORS.textSecondary },
-  hint: {
-    textAlign: 'center',
-    fontSize: 13,
-    color: COLORS.textSecondary,
-    lineHeight: 20,
-  },
+  sentimentBar: { width: 3 },
+  cardContent:  { flex: 1, paddingHorizontal: 12, paddingVertical: 12 },
+  cardMain:     { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  sentimentBox: { width: 34, height: 34, borderRadius: 9, justifyContent: 'center', alignItems: 'center', flexShrink: 0 },
+  cardInfo:     { flex: 1 },
+  cardTopic:    { fontSize: 14, fontWeight: '700', color: '#E2E8F0' },
+  cardMeta:     { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },
+  metaText:     { fontSize: 11, color: '#3A4A5A', fontWeight: '500' },
+  metaDot:      { fontSize: 11, color: '#2A3A4A' },
+  sentimentPill:{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 7, paddingVertical: 4, borderRadius: 7, borderWidth: 1 },
+  dot:          { width: 4, height: 4, borderRadius: 2 },
+  pillText:     { fontSize: 10, fontWeight: '700' },
+
+  empty: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12, paddingHorizontal: 40, paddingTop: 80 },
+  emptyIconBox: { width: 72, height: 72, borderRadius: 20, backgroundColor: SURFACE, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: BORDER, marginBottom: 4 },
+  emptyTitle:   { fontSize: 17, fontWeight: '800', color: '#E2E8F0' },
+  emptySubtitle:{ fontSize: 13, color: '#3A4A5A', textAlign: 'center', lineHeight: 20 },
 });

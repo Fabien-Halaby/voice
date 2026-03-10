@@ -8,4 +8,5 @@ type AgentRepository interface {
 	FindByID(id string) (*domain.Agent, error)
 	FindBySlug(slug string) (*domain.Agent, error)
 	Update(agent *domain.Agent) (*domain.Agent, error)
+	FindAll() ([]domain.Agent, error)
 }

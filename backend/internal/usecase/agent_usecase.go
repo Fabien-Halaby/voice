@@ -60,6 +60,10 @@ func (u *AgentUsecase) GetBySlug(slug string) (*domain.Agent, error) {
 	return u.agentRepo.FindBySlug(slug)
 }
 
+func (u *AgentUsecase) GetAll() ([]domain.Agent, error) {
+	return u.agentRepo.FindAll()
+}
+
 func (u *AgentUsecase) Update(id string, input AgentInput) (*domain.Agent, error) {
 	agent, err := u.agentRepo.FindByID(id)
 	if err != nil {

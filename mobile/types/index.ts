@@ -9,6 +9,7 @@ export interface User {
 
 export interface Company {
   id: string;
+  user_id: string;
   name: string;
   sector: string;
   description: string;
@@ -16,6 +17,7 @@ export interface Company {
 
 export interface Agent {
   id: string;
+  company_id: string;
   name: string;
   voice_gender: 'male' | 'female';
   language: string;
@@ -25,6 +27,11 @@ export interface Agent {
   knowledge_base: string;
   is_active: boolean;
   slug: string;
+}
+
+export interface AgentWithCompany extends Agent {
+  company_name?: string;
+  company_sector?: string;
 }
 
 export interface Call {
