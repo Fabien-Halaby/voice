@@ -8,3 +8,5 @@ __pycache__/
 dist/
 build/
 backend/tmp/
+mobile/android/app/build/
+mobile/ios/build/

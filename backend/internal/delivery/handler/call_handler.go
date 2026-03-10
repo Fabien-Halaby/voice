@@ -46,7 +46,7 @@ func (h *CallHandler) StartByCompany(c *gin.Context) {
 		CompanyID string `json:"company_id" binding:"required"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Une erreur se produite: " + err.Error()})
 		return
 	}
 

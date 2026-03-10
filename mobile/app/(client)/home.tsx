@@ -131,7 +131,7 @@ export default function ClientHome() {
         <>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Appels récents</Text>
-            <TouchableOpacity onPress={() => router.push('/(client)/history')}>
+            <TouchableOpacity onPress={() => router.push('/(client)/profile')}>
               <Text style={styles.seeAll}>Voir tout</Text>
             </TouchableOpacity>
           </View>

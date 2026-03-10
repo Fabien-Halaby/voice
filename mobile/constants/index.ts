@@ -1,4 +1,4 @@
-export const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://192.168.127.145:8080';
+export const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://192.168.134.145:8080';
 export const LIVEKIT_URL = process.env.EXPO_PUBLIC_LIVEKIT_URL || '';
 
 export const COLORS = {

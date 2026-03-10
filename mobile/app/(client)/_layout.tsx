@@ -56,7 +56,7 @@ export default function ClientLayout() {
           }}
         />
         <Tabs.Screen
-          name="calls"
+          name="call"
           options={{
             tabBarIcon: ({ focused }) => (
               <TabIcon name="call-outline" focused={focused} />

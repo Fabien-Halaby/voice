@@ -32,12 +32,13 @@ func main() {
 
 	//! Usecases
 	authUC  := usecase.NewAuthUsecase(userRepo)
+	companyUC := usecase.NewCompanyUsecase(userRepo)
 	agentUC := usecase.NewAgentUsecase(agentRepo, userRepo)
 	callUC  := usecase.NewCallUsecase(callRepo, agentRepo, livekitSvc)
 
 	//! Handlers
 	authH  := handler.NewAuthHandler(authUC)
-    companyH := handler.NewCompanyHandler(authUC)
+    companyH := handler.NewCompanyHandler(authUC, companyUC)
 	agentH := handler.NewAgentHandler(agentUC)
 	callH  := handler.NewCallHandler(callUC)
 

@@ -53,9 +53,16 @@ export const companyAPI = {
     const res = await api.post('/company/setup', { name, sector, description });
     return res.data;
   },
-
   async getMe(): Promise<Company> {
     const res = await api.get('/company/me');
+    return res.data;
+  },
+  async getAll(): Promise<{ companies: Company[] }> {
+    const res = await api.get('/companies');
+    return res.data;
+  },
+  async getById(id: string): Promise<Company> {
+    const res = await api.get(`/companies/${id}`);
     return res.data;
   },
 };
@@ -87,29 +94,27 @@ export const agentAPI = {
 // ── Calls ──────────────────────────────────────────────
 
 export const callAPI = {
+  async startByCompany(companyID: string): Promise<StartCallResponse> {
+    const res = await api.post('/call/start-by-company', { company_id: companyID });
+    return res.data;
+  },
   async start(agentId: string): Promise<StartCallResponse> {
     const res = await api.post('/call/start', { agent_id: agentId });
     return res.data;
   },
-
-  async end(
-    callId: string,
-    data?: {
-      transcript?: string;
-      summary?: string;
-      sentiment?: string;
-      was_escalated?: boolean;
-    }
-  ): Promise<Call> {
+  async end(callId: string, data?: {
+    transcript?: string;
+    summary?: string;
+    sentiment?: string;
+    was_escalated?: boolean;
+  }): Promise<Call> {
     const res = await api.post(`/call/end/${callId}`, data || {});
     return res.data;
   },
-
   async getHistory(): Promise<{ calls: Call[]; total: number }> {
     const res = await api.get('/calls');
     return res.data;
   },
-
   async getDetail(id: string): Promise<Call> {
     const res = await api.get(`/calls/${id}`);
     return res.data;

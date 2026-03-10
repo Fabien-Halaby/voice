@@ -1,13 +1,13 @@
 {
   "expo": {
-    "name": "VoiceDesk",
-    "slug": "voicedesk",
+    "name": "Voice",
+    "slug": "voice",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
-    "scheme": "voicedesk",
+    "scheme": "voice",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
@@ -15,9 +15,10 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "mg.voicedesk.app",
+      "bundleIdentifier": "mg.voice.app",
       "infoPlist": {
-        "NSMicrophoneUsageDescription": "VoiceDesk a besoin du micro pour les appels vocaux"
+        "NSMicrophoneUsageDescription": "Voice a besoin du micro pour les appels vocaux",
+        "NSCameraUsageDescription": "Voice a besoin de la caméra pour les appels"
       }
     },
     "android": {
@@ -27,10 +28,13 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "mg.voicedesk.app",
+      "package": "mg.voice.app",
       "permissions": [
         "android.permission.RECORD_AUDIO",
-        "android.permission.MODIFY_AUDIO_SETTINGS"
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.CAMERA",
+        "android.permission.BLUETOOTH",
+        "android.permission.BLUETOOTH_CONNECT"
       ],
       "softwareKeyboardLayoutMode": "pan"
     },
