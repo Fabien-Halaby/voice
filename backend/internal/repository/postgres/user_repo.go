@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"database/sql"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -190,13 +191,18 @@ func (r *UserRepo) FindAllCompanies() ([]domain.Company, error) {
 
 func (r *UserRepo) FindCompanyByID(id string) (*domain.Company, error) {
 	var c domain.Company
+	var logoURL sql.NullString
 	err := r.db.QueryRow(context.Background(), `
 		SELECT id, user_id, name, sector, logo_url, description, created_at
 		FROM companies
 		WHERE id = $1
-	`, id).Scan(&c.ID, &c.UserID, &c.Name, &c.Sector, &c.LogoURL, &c.Description, &c.CreatedAt)
+	`, id).Scan(&c.ID, &c.UserID, &c.Name, &c.Sector, &logoURL, &c.Description, &c.CreatedAt)
 	if err != nil {
 		return nil, err
 	}
+
+	if logoURL.Valid {
+        c.LogoURL = logoURL.String
+    }
 	return &c, nil
 }

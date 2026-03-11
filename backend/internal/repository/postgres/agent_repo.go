@@ -66,7 +66,7 @@ func (r *AgentRepo) Create(agent *domain.Agent) (*domain.Agent, error) {
 func (r *AgentRepo) FindByCompanyID(companyID string) (*domain.Agent, error) {
 	query := `
 		SELECT id, company_id, name, voice_gender, language, personality,
-		       greeting, COALESCE(farewell,''), knowledge_base, is_active, slug
+		    greeting, COALESCE(farewell,''), knowledge_base, is_active, slug
 		FROM agents
 		WHERE company_id = $1
 		LIMIT 1

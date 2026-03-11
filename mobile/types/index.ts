@@ -29,6 +29,18 @@ export interface Agent {
   slug: string;
 }
 
+export interface AgentPublic {
+  id: string;
+  name: string;
+  slug: string;
+  language: string;
+  personality: 'friendly' | 'formal' | 'professional';
+  voice_gender: 'male' | 'female';
+  company_id: string;
+  company_name: string;
+  company_description: string;
+}
+
 export interface AgentWithCompany extends Agent {
   company_name?: string;
   company_sector?: string;

@@ -29,6 +29,11 @@ type AgentInput struct {
 	KnowledgeBase string
 }
 
+type AgentWithCompany struct {
+	Agent   domain.Agent
+	Company *domain.Company
+}
+
 func (u *AgentUsecase) Create(input AgentInput) (*domain.Agent, error) {
 	slug := fmt.Sprintf("%s-%s",
 		strings.ToLower(strings.ReplaceAll(input.Name, " ", "-")),
@@ -56,12 +61,33 @@ func (u *AgentUsecase) GetByCompanyID(companyID string) (*domain.Agent, error) {
 	return u.agentRepo.FindByCompanyID(companyID)
 }
 
-func (u *AgentUsecase) GetBySlug(slug string) (*domain.Agent, error) {
-	return u.agentRepo.FindBySlug(slug)
+func (u *AgentUsecase) GetBySlug(slug string) (*AgentWithCompany, error) {
+	agent, err := u.agentRepo.FindBySlug(slug)
+	if err != nil {
+		return nil, err
+	}
+	company, _ := u.userRepo.FindCompanyByID(agent.CompanyID)
+	return &AgentWithCompany{Agent: *agent, Company: company}, nil
 }
 
-func (u *AgentUsecase) GetAll() ([]domain.Agent, error) {
-	return u.agentRepo.FindAll()
+func (u *AgentUsecase) GetAll() ([]AgentWithCompany, error) {
+	agents, err := u.agentRepo.FindAll()
+	if err != nil {
+		return nil, err
+	}
+
+	result := make([]AgentWithCompany, 0, len(agents))
+	for _, agent := range agents {
+		company, err := u.userRepo.FindCompanyByID(agent.CompanyID)
+		if err != nil {
+			result = append(result, AgentWithCompany{Agent: agent, Company: nil})
+			fmt.Printf("Erreur récupération company pour agent %s: %v\n", agent.ID, err)
+			continue
+		}
+		result = append(result, AgentWithCompany{Agent: agent, Company: company})
+	}
+
+	return result, nil
 }
 
 func (u *AgentUsecase) Update(id string, input AgentInput) (*domain.Agent, error) {

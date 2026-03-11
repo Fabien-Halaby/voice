@@ -52,7 +52,7 @@ func (r *Router) Setup() *gin.Engine {
 	//! Public
 	api.POST("/auth/register", r.authHandler.Register)
 	api.POST("/auth/login", r.authHandler.Login)
-	api.GET("/agent/public", r.agentHandler.GetAll)
+	api.GET("/agents/public", r.agentHandler.GetAll)
 	api.GET("/agent/public/:slug", r.agentHandler.GetPublic)
 	api.GET("/companies", r.companyHandler.GetAll)
 	api.GET("/companies/:id", r.companyHandler.GetByID)

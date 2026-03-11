@@ -2,6 +2,8 @@ package handler
 
 import (
 	"net/http"
+	"fmt"
+	"encoding/json"
 
 	"github.com/gin-gonic/gin"
 	"voicedesk-api/internal/dto"
@@ -86,13 +88,17 @@ func (h *AgentHandler) Update(c *gin.Context) {
 func (h *AgentHandler) GetPublic(c *gin.Context) {
 	slug := c.Param("slug")
 
-	agent, err := h.agentUC.GetBySlug(slug)
+	result, err := h.agentUC.GetBySlug(slug)
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Agent introuvable"})
 		return
 	}
 
-	c.JSON(http.StatusOK, dto.ToPublicAgentResponse(agent))
+	fmt.Printf("Company trovée: %+v\n", result.Company)
+	b, _ := json.Marshal(result.Company)
+	fmt.Printf("Company JSON: %s\n", string(b))
+
+	c.JSON(http.StatusOK, dto.ToPublicAgentResponse(&result.Agent, result.Company))
 }
 
 func (h *AgentHandler) GetAll(c *gin.Context) {
@@ -104,7 +110,7 @@ func (h *AgentHandler) GetAll(c *gin.Context) {
 
 	result := make([]*dto.PublicAgentListResponse, len(agents))
 	for i, a := range agents {
-		result[i] = dto.ToPublicAgentListResponse(&a)
+		result[i] = dto.ToPublicAgentListResponse(&a.Agent, a.Company)
 	}
 
 	c.JSON(http.StatusOK, gin.H{"agents": result})

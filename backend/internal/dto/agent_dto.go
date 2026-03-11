@@ -34,16 +34,43 @@ type AgentResponse struct {
 	Personality domain.Personality `json:"personality"`
 	Greeting    string             `json:"greeting"`
 	Farewell    string             `json:"farewell"`
+	KnowledgeBase string             `json:"knowledge_base"`
 	IsActive    bool               `json:"is_active"`
 	Slug        string             `json:"slug"`
 }
 
 type PublicAgentResponse struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Language string `json:"language"`
-	Greeting string `json:"greeting"`
-	Slug     string `json:"slug"`
+	ID                 string `json:"id"`
+	Name               string `json:"name"`
+	Language           string `json:"language"`
+	Greeting           string `json:"greeting"`
+	Slug               string `json:"slug"`
+	VoiceGender        string `json:"voice_gender"`
+	Personality        string `json:"personality"`
+	CompanyID          string `json:"company_id"`
+	CompanyName        string `json:"company_name"`
+	CompanyDescription string `json:"company_description"`
+}
+
+func ToPublicAgentResponse(a *domain.Agent, company *domain.Company) *PublicAgentResponse {
+	companyName := ""
+	companyDesc := ""
+	if company != nil {
+		companyName = company.Name
+		companyDesc = company.Description
+	}
+	return &PublicAgentResponse{
+		ID:                 a.ID,
+		Name:               a.Name,
+		Language:           a.Language,
+		Greeting:           a.Greeting,
+		Slug:               a.Slug,
+		VoiceGender:        string(a.VoiceGender),
+		Personality:        string(a.Personality),
+		CompanyID:          a.CompanyID,
+		CompanyName:        companyName,
+		CompanyDescription: companyDesc,
+	}
 }
 
 func ToAgentResponse(a *domain.Agent) *AgentResponse {
@@ -55,38 +82,41 @@ func ToAgentResponse(a *domain.Agent) *AgentResponse {
 		Personality: a.Personality,
 		Greeting:    a.Greeting,
 		Farewell:    a.Farewell,
+		KnowledgeBase: a.KnowledgeBase,
 		IsActive:    a.IsActive,
 		Slug:        a.Slug,
 	}
 }
 
-func ToPublicAgentResponse(a *domain.Agent) *PublicAgentResponse {
-	return &PublicAgentResponse{
-		ID:       a.ID,
-		Name:     a.Name,
-		Language: a.Language,
-		Greeting: a.Greeting,
-		Slug:     a.Slug,
-	}
-}
-
 
 type PublicAgentListResponse struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Slug        string `json:"slug"`
-	Language    string `json:"language"`
-	Greeting    string `json:"greeting"`
-	CompanyID   string `json:"company_id"`
+	ID               string `json:"id"`
+	Name             string `json:"name"`
+	Slug             string `json:"slug"`
+	Language         string `json:"language"`
+	Personality      string `json:"personality"`
+	VoiceGender      string `json:"voice_gender"`
+	CompanyID        string `json:"company_id"`
+	CompanyName      string `json:"company_name"`
+	CompanyDescription string `json:"company_description"`
 }
 
-func ToPublicAgentListResponse(a *domain.Agent) *PublicAgentListResponse {
+func ToPublicAgentListResponse(a *domain.Agent, company *domain.Company) *PublicAgentListResponse {
+	desc := ""
+	name := ""
+	if company != nil {
+		name = company.Name
+		desc = company.Description
+	}
 	return &PublicAgentListResponse{
-		ID:        a.ID,
-		Name:      a.Name,
-		Slug:      a.Slug,
-		Language:  a.Language,
-		Greeting:  a.Greeting,
-		CompanyID: a.CompanyID,
+		ID:                 a.ID,
+		Name:               a.Name,
+		Slug:               a.Slug,
+		Language:           string(a.Language),
+		Personality:        string(a.Personality),
+		VoiceGender:        string(a.VoiceGender),
+		CompanyID:          a.CompanyID,
+		CompanyName:        name,
+		CompanyDescription: desc,
 	}
 }

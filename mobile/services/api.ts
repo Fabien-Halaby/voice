@@ -4,6 +4,7 @@ import { storage } from './storage';
 import {
   AuthResponse, User, Company, Agent, Call,
   StartCallResponse, Analytics, Notification,
+  AgentPublic,
 } from '../types';
 
 const api: AxiosInstance = axios.create({
@@ -76,7 +77,7 @@ export const agentAPI = {
     const res = await api.get(`/agent/public/${slug}`);
     return res.data;
   },
-  async getAllPublic(): Promise<{ agents: Agent[] }> {
+  async getAllPublic(): Promise<{ agents: AgentPublic[] }> {
     const res = await api.get('/agents/public');
     return res.data;
   },
