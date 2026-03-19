@@ -1,5 +1,5 @@
-export const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://192.168.69.145:8080';
-export const LIVEKIT_URL = process.env.EXPO_PUBLIC_LIVEKIT_URL || 'wss://voice-ai-jl2kqmiq.livekit.cloud';
+export const API_URL = 'http://192.168.69.145:8080';
+export const LIVEKIT_URL = 'wss://voice-ai-jl2kqmiq.livekit.cloud';
 
 export const COLORS = {
   primary: '#6C63FF',
