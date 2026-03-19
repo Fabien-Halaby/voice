@@ -9,7 +9,7 @@ import {
 
 const api: AxiosInstance = axios.create({
   baseURL: `${API_URL}/api/v1`,
-  timeout: 10000,
+  timeout: 60000,
   headers: { 'Content-Type': 'application/json' },
 });
 
