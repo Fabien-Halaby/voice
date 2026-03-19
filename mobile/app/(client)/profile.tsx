@@ -1,18 +1,18 @@
 import {
   View, Text, StyleSheet, ScrollView,
-  TouchableOpacity, Alert
+  TouchableOpacity, Alert, Platform
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../hooks/useAuth';
 
-const BLUE   = '#1CB0F6';
-const INDIGO = '#6366F1';
-const BG     = '#0D0D1A';
-const SURFACE= '#131B2A';
-const BORDER = '#1E2D40';
+const BLUE    = '#1CB0F6';
+const INDIGO  = '#6366F1';
+const BG      = '#0D0D1A';
+const SURFACE = '#131B2A';
+const BORDER  = '#1E2D40';
 
-export default function ProfileScreen() {
+export default function ClientProfile() {
   const router = useRouter();
   const { user, logout } = useAuth();
 
@@ -23,8 +23,7 @@ export default function ProfileScreen() {
       [
         { text: 'Annuler', style: 'cancel' },
         {
-          text: 'Déconnexion',
-          style: 'destructive',
+          text: 'Déconnexion', style: 'destructive',
           onPress: async () => {
             await logout();
             router.replace('/(auth)/landing');
@@ -43,7 +42,7 @@ export default function ProfileScreen() {
       {/* ── Titre ── */}
       <View style={s.pageHeader}>
         <Text style={s.pageTitle}>Profil</Text>
-        <Text style={s.pageSubtitle}>Gérez votre compte</Text>
+        <Text style={s.pageSubtitle}>Mon compte</Text>
       </View>
 
       {/* ── Avatar + infos ── */}
@@ -63,58 +62,77 @@ export default function ProfileScreen() {
         </View>
       </View>
 
-      {/* ── Infos compte ── */}
+      {/* ── Infos ── */}
       <View style={s.sectionRow}>
         <Text style={s.sectionTitle}>MON COMPTE</Text>
         <View style={s.sectionLine} />
       </View>
 
-      <View style={s.infoCard}>
-        <InfoRow icon="person-outline"  color={INDIGO} label="Nom complet" value={user?.full_name || '—'} />
-        <InfoRow icon="mail-outline"    color={BLUE}   label="Email"       value={user?.email    || '—'} border />
-        <InfoRow icon="shield-outline"  color="#10B981" label="Rôle"       value="Client"                border />
+      <View style={s.card}>
+        <InfoRow icon="person-outline"  color={INDIGO}    label="Nom complet" value={user?.full_name || '—'} />
+        <InfoRow icon="mail-outline"    color={BLUE}      label="Email"       value={user?.email    || '—'} border />
+        <InfoRow icon="shield-outline"  color="#10B981"   label="Rôle"        value="Client"                border />
+      </View>
+
+      {/* ── Devenir Pro ── */}
+      <View style={s.sectionRow}>
+        <Text style={s.sectionTitle}>UPGRADE</Text>
+        <View style={s.sectionLine} />
+      </View>
+
+      <View style={s.proCard}>
+        <View style={s.proLeft}>
+          <View style={s.proIconBox}>
+            <Ionicons name="rocket-outline" size={22} color={INDIGO} />
+          </View>
+          <View style={s.proText}>
+            <Text style={s.proTitle}>Devenir Pro</Text>
+            <Text style={s.proSub}>Créez votre agent IA et recevez des appels</Text>
+          </View>
+        </View>
+        <TouchableOpacity style={s.proBtn}>
+          <Text style={s.proBtnText}>Bientôt</Text>
+        </TouchableOpacity>
       </View>
 
       {/* ── Actions ── */}
       <View style={s.sectionRow}>
-        <Text style={s.sectionTitle}>ACTIONS</Text>
+        <Text style={s.sectionTitle}>PARAMÈTRES</Text>
         <View style={s.sectionLine} />
       </View>
 
-      <View style={s.actionsCard}>
+      <View style={s.card}>
         <TouchableOpacity style={s.actionRow}>
           <View style={[s.actionIcon, { backgroundColor: `${BLUE}15` }]}>
-            <Ionicons name="lock-closed-outline" size={18} color={BLUE} />
+            <Ionicons name="lock-closed-outline" size={17} color={BLUE} />
           </View>
           <Text style={s.actionText}>Changer le mot de passe</Text>
           <Ionicons name="chevron-forward" size={14} color="#2A3A4A" />
         </TouchableOpacity>
 
-        <View style={s.actionDivider} />
+        <View style={s.divider} />
 
         <TouchableOpacity style={s.actionRow}>
           <View style={[s.actionIcon, { backgroundColor: '#10B98115' }]}>
-            <Ionicons name="notifications-outline" size={18} color="#10B981" />
+            <Ionicons name="notifications-outline" size={17} color="#10B981" />
           </View>
           <Text style={s.actionText}>Notifications</Text>
           <Ionicons name="chevron-forward" size={14} color="#2A3A4A" />
         </TouchableOpacity>
 
-        <View style={s.actionDivider} />
+        <View style={s.divider} />
 
-        <TouchableOpacity style={[s.actionRow, s.logoutRow]} onPress={handleLogout}>
+        <TouchableOpacity style={s.actionRow} onPress={handleLogout}>
           <View style={[s.actionIcon, { backgroundColor: '#EF444415' }]}>
-            <Ionicons name="log-out-outline" size={18} color="#EF4444" />
+            <Ionicons name="log-out-outline" size={17} color="#EF4444" />
           </View>
           <Text style={[s.actionText, { color: '#EF4444' }]}>Déconnexion</Text>
           <Ionicons name="chevron-forward" size={14} color="#EF444450" />
         </TouchableOpacity>
       </View>
 
-      {/* ── Version ── */}
       <Text style={s.version}>VoiceDesk v1.0.0</Text>
-
-      <View style={{ height: 32 }} />
+      <View style={{ height: 100 }} />
     </ScrollView>
   );
 }
@@ -137,52 +155,60 @@ function InfoRow({ icon, color, label, value, border }: {
 
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: BG },
-  scroll:    { paddingBottom: 24 },
+  scroll:    { paddingHorizontal: 20 },
 
-  pageHeader:  { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 16 },
-  pageTitle:   { fontSize: 22, fontWeight: '800', color: '#FFFFFF' },
-  pageSubtitle:{ fontSize: 12, color: '#3A4A5A', marginTop: 2, fontWeight: '600' },
+  pageHeader:   { paddingTop: Platform.OS === 'ios' ? 52 : 40, paddingBottom: 20 },
+  pageTitle:    { fontSize: 22, fontWeight: '800', color: '#FFFFFF' },
+  pageSubtitle: { fontSize: 12, color: '#3A4A5A', marginTop: 2, fontWeight: '600' },
 
   profileCard: {
-    marginHorizontal: 20, marginBottom: 24,
-    backgroundColor: SURFACE,
-    borderRadius: 16, padding: 20,
+    backgroundColor: SURFACE, borderRadius: 16, padding: 18,
     borderWidth: 1, borderColor: BORDER,
-    flexDirection: 'row', alignItems: 'center', gap: 16,
+    flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 24,
   },
   avatar: {
-    width: 64, height: 64, borderRadius: 20,
+    width: 60, height: 60, borderRadius: 18,
     backgroundColor: `${INDIGO}20`,
     justifyContent: 'center', alignItems: 'center',
     borderWidth: 2, borderColor: `${INDIGO}40`,
   },
-  avatarText:  { fontSize: 26, fontWeight: '900', color: INDIGO },
-  profileInfo: { flex: 1, gap: 4 },
-  profileName: { fontSize: 17, fontWeight: '800', color: '#FFFFFF' },
-  profileEmail:{ fontSize: 13, color: '#4A5568' },
-  roleBadge:   { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', backgroundColor: `${BLUE}15`, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderColor: `${BLUE}25`, marginTop: 2 },
+  avatarText:   { fontSize: 24, fontWeight: '900', color: INDIGO },
+  profileInfo:  { flex: 1, gap: 4 },
+  profileName:  { fontSize: 17, fontWeight: '800', color: '#FFFFFF' },
+  profileEmail: { fontSize: 13, color: '#4A5568' },
+  roleBadge:    { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', backgroundColor: `${BLUE}15`, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderColor: `${BLUE}25` },
   roleBadgeText:{ fontSize: 10, color: BLUE, fontWeight: '700' },
 
-  sectionRow:  { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, marginBottom: 10 },
-  sectionTitle:{ fontSize: 10, fontWeight: '800', color: '#2A3A4A', letterSpacing: 2 },
-  sectionLine: { flex: 1, height: 1, backgroundColor: SURFACE },
+  sectionRow:   { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
+  sectionTitle: { fontSize: 10, fontWeight: '800', color: '#2A3A4A', letterSpacing: 2 },
+  sectionLine:  { flex: 1, height: 1, backgroundColor: SURFACE },
 
-  infoCard: {
-    marginHorizontal: 20, backgroundColor: SURFACE,
-    borderRadius: 14, borderWidth: 1, borderColor: BORDER,
+  card: {
+    backgroundColor: SURFACE, borderRadius: 14,
+    borderWidth: 1, borderColor: BORDER,
     overflow: 'hidden', marginBottom: 24,
   },
+  divider: { height: 1, backgroundColor: BORDER },
 
-  actionsCard: {
-    marginHorizontal: 20, backgroundColor: SURFACE,
-    borderRadius: 14, borderWidth: 1, borderColor: BORDER,
-    overflow: 'hidden', marginBottom: 24,
+  // Pro card
+  proCard: {
+    backgroundColor: SURFACE, borderRadius: 14,
+    borderWidth: 1, borderColor: `${INDIGO}30`,
+    padding: 16, marginBottom: 24,
+    flexDirection: 'row', alignItems: 'center', gap: 12,
   },
-  actionRow:    { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, gap: 12 },
-  logoutRow:    {},
-  actionDivider:{ height: 1, backgroundColor: BORDER },
-  actionIcon:   { width: 36, height: 36, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
-  actionText:   { flex: 1, fontSize: 14, fontWeight: '600', color: '#E2E8F0' },
+  proLeft:    { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  proIconBox: { width: 44, height: 44, borderRadius: 12, backgroundColor: `${INDIGO}20`, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: `${INDIGO}30` },
+  proText:    { flex: 1 },
+  proTitle:   { fontSize: 14, fontWeight: '800', color: '#E2E8F0' },
+  proSub:     { fontSize: 11, color: '#4A5568', marginTop: 2 },
+  proBtn:     { backgroundColor: `${INDIGO}20`, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 9, borderWidth: 1, borderColor: `${INDIGO}30` },
+  proBtnText: { fontSize: 12, color: INDIGO, fontWeight: '700' },
+
+  // Actions
+  actionRow:  { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, gap: 12 },
+  actionIcon: { width: 36, height: 36, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
+  actionText: { flex: 1, fontSize: 14, fontWeight: '600', color: '#E2E8F0' },
 
   version: { textAlign: 'center', fontSize: 11, color: '#2A3A4A', marginBottom: 8 },
 });

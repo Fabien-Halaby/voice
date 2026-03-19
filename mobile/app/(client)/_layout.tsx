@@ -1,6 +1,8 @@
-import { Tabs } from 'expo-router';
+import { Tabs, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { View, StyleSheet, Platform } from 'react-native';
+import { View, Text, StyleSheet, Platform, TouchableOpacity } from 'react-native';
+import LottieView from 'lottie-react-native';
+import { useAuth } from '../../hooks/useAuth';
 
 const BLUE    = '#1CB0F6';
 const SURFACE = '#131B2A';
@@ -10,23 +12,50 @@ const BG      = '#0D0D1A';
 function TabIcon({ name, focused }: { name: any; focused: boolean }) {
   if (focused) {
     return (
-      <View style={s.activeContainer}>
-        <View style={s.activeBubble}>
+      <View style={styles.activeContainer}>
+        <View style={styles.activeBubble}>
           <Ionicons name={name.replace('-outline', '')} size={22} color="#fff" />
         </View>
       </View>
     );
   }
   return (
-    <View style={s.inactiveContainer}>
+    <View style={styles.inactiveContainer}>
       <Ionicons name={name} size={22} color="#94adc6ff" />
+    </View>
+  );
+}
+
+function ClientHeader() {
+  const { user, logout } = useAuth();
+  const router = useRouter();
+
+  async function handleLogout() {
+    await logout();
+    router.replace('/(auth)/landing');
+  }
+
+  return (
+    <View style={styles.header}>
+      <View style={styles.headerLeft}>
+        <LottieView
+          source={require('../../assets/animations/ChatAi.json')}
+          autoPlay loop
+          style={styles.logo}
+        />
+        <Text style={styles.userName}>{user?.full_name}</Text>
+      </View>
+      <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
+        <Ionicons name="log-out-outline" size={18} color="#4A5568" />
+      </TouchableOpacity>
     </View>
   );
 }
 
 export default function ClientLayout() {
   return (
-    <View style={{ flex: 1, backgroundColor: BG }}>
+    <View style={styles.container}>
+      <ClientHeader />
       <Tabs
         screenOptions={{
           headerShown: false,
@@ -72,15 +101,38 @@ export default function ClientLayout() {
             ),
           }}
         />
-        {/* Screens cachés */}
+        {/* Cachés */}
         <Tabs.Screen name="agent/[slug]" options={{ href: null }} />
-        <Tabs.Screen name="call/[id]"    options={{ href: null }} />
+        <Tabs.Screen name="call/[id]" options={{ href: null }} />
       </Tabs>
     </View>
   );
 }
 
-const s = StyleSheet.create({
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: BG },
+
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 35,
+    paddingBottom: 0,
+    backgroundColor: BG,
+    borderBottomWidth: 1,
+    borderBottomColor: '#1A2535',
+  },
+  headerLeft: { flexDirection: 'row', alignItems: 'center' },
+  logo:       { width: 60, height: 60 },
+  userName:   { fontSize: 18, fontWeight: '900', color: '#FFFFFF', marginLeft: -10 },
+  logoutBtn: {
+    width: 38, height: 38, borderRadius: 12,
+    backgroundColor: SURFACE,
+    justifyContent: 'center', alignItems: 'center',
+    borderWidth: 2, borderColor: BORDER,
+  },
+
   activeContainer:  { alignItems: 'center', justifyContent: 'center', marginTop: -20 },
   activeBubble: {
     width: 52, height: 52, borderRadius: 26,

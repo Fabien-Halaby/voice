@@ -102,23 +102,6 @@ export default function ClientHome() {
   return (
     <View style={s.container}>
 
-      {/* ── Header ── */}
-      <View style={s.header}>
-        <View style={s.headerLeft}>
-          <LottieView
-            source={require('../../assets/animations/ChatAi.json')}
-            autoPlay loop style={s.logo}
-          />
-          <View>
-            <Text style={s.greeting}>Bonjour,</Text>
-            <Text style={s.userName}>{user?.full_name || 'Client'}</Text>
-          </View>
-        </View>
-        <TouchableOpacity style={s.logoutBtn} onPress={handleLogout}>
-          <Ionicons name="log-out-outline" size={18} color="#4A5568" />
-        </TouchableOpacity>
-      </View>
-
       <FlatList
         data={filtered}
         keyExtractor={item => item.id}

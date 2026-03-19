@@ -6,7 +6,6 @@ import {
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { agentAPI } from '../../../services/api';
-import { AgentPublic } from '../../../types';
 
 const BLUE    = '#1CB0F6';
 const INDIGO  = '#6366F1';
@@ -17,12 +16,12 @@ const BORDER  = '#1E2D40';
 export default function AgentProfile() {
   const router = useRouter();
   const { slug } = useLocalSearchParams<{ slug: string }>();
-  const [agent, setAgent]     = useState<AgentPublic | null>(null);
+  const [agent, setAgent]     = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     agentAPI.getPublic(slug)
-      .then(data => setAgent(data as AgentPublic))
+      .then(data => setAgent(data))
       .catch(() => setAgent(null))
       .finally(() => setLoading(false));
   }, [slug]);
@@ -35,7 +34,7 @@ export default function AgentProfile() {
     );
   }
 
-  if (!agent) {
+  if (!agent?.company_name) {
     return (
       <View style={s.centered}>
         <Ionicons name="alert-circle-outline" size={48} color="#3A4A5A" />
@@ -62,7 +61,6 @@ export default function AgentProfile() {
       {/* ── Contenu centré ── */}
       <View style={s.content}>
 
-        {/* Avatar company */}
         <View style={s.avatarOuter}>
           <View style={s.avatarInner}>
             <Text style={s.avatarText}>{agent.company_name.charAt(0).toUpperCase()}</Text>
@@ -70,26 +68,22 @@ export default function AgentProfile() {
           <View style={s.onlineDot} />
         </View>
 
-        {/* Noms */}
         <Text style={s.companyName}>{agent.company_name}</Text>
         <Text style={s.agentName}>{agent.name}</Text>
 
-        {/* Description */}
         {agent.company_description ? (
           <Text style={s.description}>{agent.company_description}</Text>
         ) : null}
 
-        {/* Infos agent */}
         <View style={s.infoRow}>
-          <InfoChip icon="language-outline"  color={BLUE}    value={agent.language.toUpperCase()} />
-          <InfoChip icon="mic-outline"        color={INDIGO}  value={agent.voice_gender === 'female' ? '♀ Féminine' : '♂ Masculine'} />
-          <InfoChip icon="happy-outline"      color="#10B981" value={
+          <InfoChip icon="language-outline" color={BLUE}    value={agent.language?.toUpperCase() || '—'} />
+          <InfoChip icon="mic-outline"       color={INDIGO}  value={agent.voice_gender === 'female' ? '♀ Féminine' : '♂ Masculine'} />
+          <InfoChip icon="happy-outline"     color="#10B981" value={
             agent.personality === 'friendly' ? 'Amical' :
             agent.personality === 'formal'   ? 'Formel' : 'Pro'
           } />
         </View>
 
-        {/* Statut disponible */}
         <View style={s.statusBadge}>
           <View style={s.statusDot} />
           <Text style={s.statusText}>Agent disponible 24h/7j</Text>
@@ -97,7 +91,7 @@ export default function AgentProfile() {
 
       </View>
 
-      {/* ── Bouton appeler style téléphone classique ── */}
+      {/* ── Bouton appeler ── */}
       <View style={s.callSection}>
         <View style={s.callBtnWrapper}>
           <View style={s.callBtnShadow} />
@@ -149,7 +143,6 @@ const s = StyleSheet.create({
     flex: 1, textAlign: 'center', marginHorizontal: 12,
   },
 
-  // Contenu — tout centré comme un appel téléphonique
   content: {
     flex: 1, alignItems: 'center', justifyContent: 'center',
     paddingHorizontal: 32, gap: 10,
@@ -166,7 +159,7 @@ const s = StyleSheet.create({
     justifyContent: 'center', alignItems: 'center',
     borderWidth: 2, borderColor: `${INDIGO}40`,
   },
-  avatarText: { fontSize: 44, fontWeight: '900', color: INDIGO },
+  avatarText:  { fontSize: 44, fontWeight: '900', color: INDIGO },
   onlineDot: {
     position: 'absolute', bottom: 4, right: 4,
     width: 18, height: 18, borderRadius: 9,
@@ -178,7 +171,7 @@ const s = StyleSheet.create({
   agentName:   { fontSize: 14, color: '#4A5568', fontWeight: '600', textAlign: 'center' },
   description: { fontSize: 13, color: '#3A4A5A', textAlign: 'center', lineHeight: 20, marginTop: 4 },
 
-  infoRow:    { flexDirection: 'row', gap: 8, flexWrap: 'wrap', justifyContent: 'center', marginTop: 8 },
+  infoRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', justifyContent: 'center', marginTop: 8 },
 
   statusBadge: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
@@ -190,16 +183,12 @@ const s = StyleSheet.create({
   statusDot:  { width: 7, height: 7, borderRadius: 4, backgroundColor: '#10B981' },
   statusText: { fontSize: 12, color: '#10B981', fontWeight: '700' },
 
-  // Bouton appeler — bas de page
   callSection: {
     alignItems: 'center', gap: 10,
     paddingBottom: Platform.OS === 'ios' ? 100 : 80,
   },
   callBtnWrapper: { width: 72, height: 72, position: 'relative' },
-  callBtnShadow:  {
-    position: 'absolute', bottom: 0, left: 0, right: 0,
-    height: 72, borderRadius: 36, backgroundColor: '#0A6A9A',
-  },
+  callBtnShadow:  { position: 'absolute', bottom: 0, left: 0, right: 0, height: 72, borderRadius: 36, backgroundColor: '#0A6A9A' },
   callBtn: {
     position: 'absolute', top: 0, left: 0, right: 0, height: 68,
     backgroundColor: BLUE, borderRadius: 34,
