@@ -46,7 +46,7 @@ func main() {
 	router := delivery.NewRouter(authH, companyH, agentH, callH, db.Pool)
 	engine := router.Setup()
 
-	log.Printf("VoiceDesk API → http://localhost:%s", cfg.Port)
+	log.Printf("VoiceDesk API → http://0.0.0.0:%s", cfg.Port)
 	if err := engine.Run(":" + cfg.Port); err != nil {
 		log.Fatalf("Erreur démarrage: %v", err)
 	}

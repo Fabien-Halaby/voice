@@ -1,4 +1,4 @@
-export const API_URL = 'http://192.168.69.145:8080';
+export const API_URL = 'https://nonvanishing-makai-oligarchically.ngrok-free.dev';
 export const LIVEKIT_URL = 'wss://voice-ai-jl2kqmiq.livekit.cloud';
 
 export const COLORS = {
