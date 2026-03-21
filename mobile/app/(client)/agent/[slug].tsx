@@ -97,7 +97,7 @@ export default function AgentProfile() {
           <View style={s.callBtnShadow} />
           <TouchableOpacity
             style={s.callBtn}
-            onPress={() => router.push(`/(client)/call/${agent.id}`)}
+            onPress={() => router.push(`/(client)/call/${agent.company_id}`)}
             activeOpacity={0.85}
           >
             <Ionicons name="call" size={28} color="#fff" />

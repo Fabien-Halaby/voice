@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"log"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -52,7 +53,8 @@ func (h *CallHandler) StartByCompany(c *gin.Context) {
 
 	output, err := h.callUC.StartByCompany(req.CompanyID, clientID)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Impossible de démarrer l'appel"})
+		log.Printf("Error starting call: %v", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Impossible de démarrer l'appel: " + err.Error()})
 		return
 	}
 
