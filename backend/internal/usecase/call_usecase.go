@@ -51,6 +51,10 @@ func (u *CallUsecase) Start(agentID, clientID string) (*StartCallOutput, error) 
 
 	roomName := fmt.Sprintf("call-%s", uuid.New().String())
 
+	if err := u.livekitSvc.CreateRoom(roomName); err != nil {
+		return nil, domain.ErrInternal
+	}
+
 	token, err := u.livekitSvc.GenerateToken(roomName, clientID)
 	if err != nil {
 		return nil, domain.ErrInternal
