@@ -38,10 +38,17 @@ func (s *Service) CreateRoom(roomName string) error {
 
 func (s *Service) GenerateToken(roomName, userID string) (string, error) {
 	at := auth.NewAccessToken(s.apiKey, s.apiSecret)
+	
+	canSubscribe := true
+    canPublish := true
+    canPublishData := true
 	grant := &auth.VideoGrant{
-		RoomJoin: true,
-		Room:     roomName,
-	}
+        RoomJoin:       true,
+        Room:           roomName,
+        CanSubscribe:   &canSubscribe,    // ← recevoir l'audio de l'agent
+        CanPublish:     &canPublish,      // ← envoyer le micro
+        CanPublishData: &canPublishData,  // ← data channel
+    }
 	at.SetVideoGrant(grant).
 		SetIdentity(userID).
 		SetValidFor(2 * time.Hour)

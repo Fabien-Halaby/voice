@@ -44,7 +44,13 @@
     "plugins": [
       "expo-router",
       "expo-av",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-dev-client",
+        {
+          "launchMode": "most-recent"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
