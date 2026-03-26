@@ -175,7 +175,7 @@ export default function CallPage() {
         video={false}
         onDisconnected={handleEnd}
       >
-        <CallScreen onEnd={handleEnd} />
+        <CallScreen key={token} onEnd={handleEnd} />
       </LiveKitRoom>
     </View>
   );

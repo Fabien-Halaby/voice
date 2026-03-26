@@ -59,22 +59,37 @@ func (r *CallRepo) Create(call *domain.Call) (*domain.Call, error) {
 }
 
 func (r *CallRepo) Update(call *domain.Call) (*domain.Call, error) {
-	query := `
-		UPDATE calls SET
-			duration_sec  = $1,
-			transcript    = $2,
-			summary       = $3,
-			main_topic    = $4,
-			sentiment     = $5,
-			was_escalated = $6,
-			ended_at      = $7
-		WHERE id = $8
-		RETURNING id, agent_id, client_id, company_id, livekit_room,
-		          duration_sec, COALESCE(transcript,''), COALESCE(summary,''),
-		          COALESCE(main_topic,''), COALESCE(sentiment,''),
-		          was_escalated, started_at, ended_at
-	`
+	// query := `
+	// 	UPDATE calls SET
+	// 		duration_sec  = $1,
+	// 		transcript    = $2,
+	// 		summary       = $3,
+	// 		main_topic    = $4,
+	// 		sentiment     = $5,
+	// 		was_escalated = $6,
+	// 		ended_at      = $7
+	// 	WHERE id = $8
+	// 	RETURNING id, agent_id, client_id, company_id, livekit_room,
+	// 	    duration_sec, COALESCE(transcript,''), COALESCE(summary,''),
+	// 	    COALESCE(main_topic,''), COALESCE(sentiment,''),
+	// 	    was_escalated, started_at, ended_at
+	// `
 
+	query := `
+        UPDATE calls SET
+            duration_sec  = $1,
+            transcript    = $2,
+            summary       = $3,
+            main_topic    = $4,
+            sentiment     = NULLIF($5, ''),
+            was_escalated = $6,
+            ended_at      = $7
+        WHERE id = $8
+        RETURNING id, agent_id, client_id, company_id, livekit_room,
+                  duration_sec, COALESCE(transcript,''), COALESCE(summary,''),
+                  COALESCE(main_topic,''), COALESCE(sentiment,''),
+                  was_escalated, started_at, ended_at
+    `
 	var row callRow
 	err := r.db.QueryRow(context.Background(), query,
 		call.DurationSec, call.Transcript, call.Summary,

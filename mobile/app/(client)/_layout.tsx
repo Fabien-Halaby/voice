@@ -2,6 +2,8 @@ import { Tabs, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { View, Text, StyleSheet, Platform, TouchableOpacity } from 'react-native';
 import LottieView from 'lottie-react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+
 import { useAuth } from '../../hooks/useAuth';
 
 const BLUE    = '#1CB0F6';
@@ -53,8 +55,9 @@ function ClientHeader() {
 }
 
 export default function ClientLayout() {
+  const insets = useSafeAreaInsets();
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['left', 'right']}>
       <ClientHeader />
       <Tabs
         screenOptions={{
@@ -65,15 +68,9 @@ export default function ClientLayout() {
             backgroundColor: SURFACE,
             borderTopColor: BORDER,
             borderTopWidth: 1,
-            height: Platform.OS === 'ios' ? 84 : 68,
-            paddingBottom: Platform.OS === 'ios' ? 20 : 8,
+            height: 60 + insets.bottom,
+            paddingBottom: insets.bottom,
             paddingTop: 8,
-            paddingHorizontal: 8,
-            elevation: 12,
-            shadowColor: '#000',
-            shadowOffset: { width: 0, height: -4 },
-            shadowOpacity: 0.3,
-            shadowRadius: 12,
           },
         }}
       >
@@ -105,7 +102,7 @@ export default function ClientLayout() {
         <Tabs.Screen name="agent/[slug]" options={{ href: null }} />
         <Tabs.Screen name="call/[id]" options={{ href: null }} />
       </Tabs>
-    </View>
+    </SafeAreaView>
   );
 }
 

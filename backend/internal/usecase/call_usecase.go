@@ -83,20 +83,26 @@ func (u *CallUsecase) Start(agentID, clientID string) (*StartCallOutput, error) 
 }
 
 func (u *CallUsecase) End(callID string, input EndCallInput) (*domain.Call, error) {
-	call, err := u.callRepo.FindByID(callID)
-	if err != nil {
-		return nil, domain.ErrNotFound
-	}
+    call, err := u.callRepo.FindByID(callID)
+    if err != nil {
+        log.Printf("FindByID error: %v", err)
+        return nil, domain.ErrNotFound
+    }
 
-	call.EndedAt      = time.Now()
-	call.DurationSec  = int(call.EndedAt.Sub(call.StartedAt).Seconds())
-	call.Transcript   = input.Transcript
-	call.Summary      = input.Summary
-	call.MainTopic    = input.MainTopic
-	call.Sentiment    = input.Sentiment
-	call.WasEscalated = input.WasEscalated
+    call.EndedAt     = time.Now()
+    call.DurationSec = int(call.EndedAt.Sub(call.StartedAt).Seconds())
+    call.Transcript  = input.Transcript
+    call.Summary     = input.Summary
+    call.MainTopic   = input.MainTopic
+    call.Sentiment   = input.Sentiment
+    call.WasEscalated = input.WasEscalated
 
-	return u.callRepo.Update(call)
+    result, err := u.callRepo.Update(call)
+    if err != nil {
+        log.Printf("Update error for call %s: %v", callID, err)
+        return nil, err
+    }
+    return result, nil
 }
 
 func (u *CallUsecase) GetByCompany(companyID string) ([]domain.Call, error) {
