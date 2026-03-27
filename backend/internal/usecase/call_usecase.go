@@ -3,6 +3,7 @@ package usecase
 import (
 	"fmt"
 	"time"
+	"log"
 
 	"github.com/google/uuid"
 	"voicedesk-api/internal/domain"
@@ -88,6 +89,12 @@ func (u *CallUsecase) End(callID string, input EndCallInput) (*domain.Call, erro
         log.Printf("FindByID error: %v", err)
         return nil, domain.ErrNotFound
     }
+
+	// if call.LiveKitRoom != "" {
+    //     if delErr := u.livekitSvc.DeleteRoom(call.LiveKitRoom); delErr != nil {
+    //         log.Printf("Warning: DeleteRoom %s: %v", call.LiveKitRoom, delErr)
+    //     }
+    // }
 
     call.EndedAt     = time.Now()
     call.DurationSec = int(call.EndedAt.Sub(call.StartedAt).Seconds())

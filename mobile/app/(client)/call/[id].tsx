@@ -101,6 +101,8 @@ export default function CallPage() {
   const [loading, setLoading] = useState(true);
   const callIdRef = useRef<string | null>(null);
 
+  const endingRef   = useRef(false);
+
   useEffect(() => {
     AudioSession.startAudioSession();
     startCall();
@@ -108,14 +110,21 @@ export default function CallPage() {
   }, []);
 
   async function startCall() {
+    endingRef.current = false;
+    callIdRef.current = null;
+
+    setWsUrl(null);
+    setToken(null);
+    setCallId(null);
     setLoading(true);
     setError(null);
+
     try {
       const data = await callAPI.startByCompany(id);
       setWsUrl(data.livekit_url);
       setToken(data.token);
       setCallId(data.call_id);
-      callIdRef.current = data.call_id; // ref pour handleEnd
+      callIdRef.current = data.call_id;
     } catch (e: any) {
       setError(e.message || "Impossible de démarrer l'appel");
     } finally {
@@ -124,8 +133,18 @@ export default function CallPage() {
   }
 
   async function handleEnd() {
+    if (endingRef.current) {
+      return;
+    }
+    endingRef.current = true;
+
+    setToken(null);
+    setWsUrl(null);
+
     try {
-      if (callIdRef.current) await callAPI.end(callIdRef.current);
+      if (callIdRef.current) {
+        await callAPI.end(callIdRef.current);
+      }
     } catch {}
     router.back();
   }

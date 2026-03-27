@@ -30,8 +30,15 @@ func NewService(apiKey, apiSecret, url string) *Service {
 func (s *Service) CreateRoom(roomName string) error {
 	_, err := s.roomClient.CreateRoom(context.Background(), &livekit.CreateRoomRequest{
 		Name:            roomName,
-		EmptyTimeout:    300, // 5 min
+		EmptyTimeout:    300,
 		MaxParticipants: 10,
+	})
+	return err
+}
+
+func (s *Service) DeleteRoom(roomName string) error {
+	_, err := s.roomClient.DeleteRoom(context.Background(), &livekit.DeleteRoomRequest{
+		Room: roomName,
 	})
 	return err
 }
@@ -45,9 +52,9 @@ func (s *Service) GenerateToken(roomName, userID string) (string, error) {
 	grant := &auth.VideoGrant{
         RoomJoin:       true,
         Room:           roomName,
-        CanSubscribe:   &canSubscribe,    // ← recevoir l'audio de l'agent
-        CanPublish:     &canPublish,      // ← envoyer le micro
-        CanPublishData: &canPublishData,  // ← data channel
+        CanSubscribe:   &canSubscribe,
+        CanPublish:     &canPublish,
+        CanPublishData: &canPublishData,
     }
 	at.SetVideoGrant(grant).
 		SetIdentity(userID).
