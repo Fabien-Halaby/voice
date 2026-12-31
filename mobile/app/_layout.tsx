@@ -17,7 +17,7 @@ function RootLayoutNav() {
     if (isLoading) return;
 
     const inAuth = segments[0] === '(auth)';
-    const onRegister = segments[1] === 'register';
+    const onRegister = (segments as string[])[1] === 'register';
 
     if (!isAuthenticated && !inAuth) {
       router.replace('/(auth)/landing');
