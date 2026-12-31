@@ -1,10 +1,10 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import {
   View, Text, StyleSheet, ScrollView,
   TouchableOpacity, ActivityIndicator, RefreshControl,
   Dimensions
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import LottieView from 'lottie-react-native';
 import { analyticsAPI, notificationsAPI, companyAPI } from '../../services/api';
@@ -34,7 +34,11 @@ export default function Dashboard() {
     } catch { setAnalytics(null); }
     try {
       const notifData = await notificationsAPI.get();
-      setNotifications(notifData.notifications?.slice(0, 3) || []);
+      // Les alertes « à rappeler » non lues passent en premier.
+      const all = notifData.notifications || [];
+      const urgent = all.filter(n => n.type === 'escalation' && !n.is_read);
+      const others = all.filter(n => !(n.type === 'escalation' && !n.is_read));
+      setNotifications([...urgent, ...others].slice(0, 5));
     } catch { setNotifications([]); }
     finally {
       setLoading(false);
@@ -42,8 +46,24 @@ export default function Dashboard() {
     }
   }
 
-  useEffect(() => { load(); }, []);
+  // Recharge à chaque retour sur l'écran, puis toutes les 30 secondes,
+  // pour que le patron voie les nouveaux appels et les demandes de rappel.
+  useFocusEffect(useCallback(() => {
+    load();
+    const timer = setInterval(load, 30000);
+    return () => clearInterval(timer);
+  }, []));
   const onRefresh = useCallback(() => { setRefreshing(true); load(); }, []);
+
+  async function openNotification(n: Notification) {
+    if (!n.is_read) {
+      setNotifications(list => list.map(x => x.id === n.id ? { ...x, is_read: true } : x));
+      notificationsAPI.markRead(n.id).catch(() => {});
+    }
+    if (n.call_id) {
+      router.push(`/(company)/calls/${n.call_id}`);
+    }
+  }
 
   async function handleLogout() {
     await logout();
@@ -153,15 +173,26 @@ export default function Dashboard() {
           <>
             <Text style={styles.sectionTitle}>NOTIFICATIONS</Text>
             <View style={styles.notifList}>
-              {notifications.map(n => (
-                <View key={n.id} style={[
-                  styles.notifItem,
-                  !n.is_read && styles.notifUnread
-                ]}>
-                  <View style={[styles.notifDot, !n.is_read && { backgroundColor: BLUE }]} />
-                  <Text style={styles.notifText}>{n.message}</Text>
-                </View>
-              ))}
+              {notifications.map(n => {
+                const urgent = n.type === 'escalation';
+                return (
+                  <TouchableOpacity
+                    key={n.id}
+                    activeOpacity={0.8}
+                    onPress={() => openNotification(n)}
+                    style={[
+                      styles.notifItem,
+                      !n.is_read && styles.notifUnread,
+                      urgent && !n.is_read && { borderColor: '#FF9600' },
+                    ]}
+                  >
+                    {urgent
+                      ? <Ionicons name="call-outline" size={14} color="#FF9600" />
+                      : <View style={[styles.notifDot, !n.is_read && { backgroundColor: BLUE }]} />}
+                    <Text style={styles.notifText}>{n.message}</Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           </>
         )}

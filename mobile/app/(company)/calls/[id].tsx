@@ -15,18 +15,24 @@ export default function CallDetail() {
   const [call, setCall] = useState<Call | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // Cet écran reste monté entre deux appels ouverts : on repart de zéro
+  // à chaque nouvel identifiant pour ne pas montrer l'appel précédent.
   useEffect(() => {
+    let cancelled = false;
+    setCall(null);
+    setLoading(true);
     async function load() {
       try {
         const data = await callAPI.getDetail(id);
-        setCall(data);
+        if (!cancelled) setCall(data);
       } catch (err) {
         console.error(err);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
-    load();
+    if (id) load();
+    return () => { cancelled = true; };
   }, [id]);
 
   function formatDuration(sec: number) {
@@ -89,9 +95,9 @@ export default function CallDetail() {
         </View>
         <View style={styles.cardRow}>
           <Ionicons name="time-outline" size={18} color={COLORS.textSecondary} />
-          <Text style={styles.cardText}>Durée : {formatDuration(call.duration_sec)}</Text>
+          <Text style={styles.cardText}>Durée : {formatDuration(call.duration_sec || 0)}</Text>
         </View>
-        {call.main_topic && (
+        {!!call.main_topic && (
           <View style={styles.cardRow}>
             <Ionicons name="chatbubble-outline" size={18} color={COLORS.textSecondary} />
             <Text style={styles.cardText}>Sujet : {call.main_topic}</Text>
@@ -104,21 +110,21 @@ export default function CallDetail() {
             color={getSentimentColor(call.sentiment)}
           />
           <Text style={[styles.cardText, { color: getSentimentColor(call.sentiment) }]}>
-            Sentiment : {call.sentiment === 'positive' ? 'Positif' : call.sentiment === 'negative' ? 'Négatif' : 'Neutre'}
+            Sentiment : {call.sentiment === 'positive' ? 'Positif' : call.sentiment === 'negative' ? 'Négatif' : call.sentiment === 'neutral' ? 'Neutre' : 'Non analysé'}
           </Text>
         </View>
-        {call.was_escalated && (
+        {!!call.was_escalated && (
           <View style={[styles.cardRow, styles.escalatedRow]}>
             <Ionicons name="warning-outline" size={18} color={COLORS.warning} />
             <Text style={[styles.cardText, { color: COLORS.warning }]}>
-              Cet appel a été escaladé
+              Le client souhaite parler à une personne : rappelez-le
             </Text>
           </View>
         )}
       </View>
 
       {/* Résumé */}
-      {call.summary && (
+      {!!call.summary && (
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Résumé</Text>
           <View style={styles.card}>
@@ -127,8 +133,18 @@ export default function CallDetail() {
         </View>
       )}
 
+      {!call.summary && !call.transcript && (
+        <View style={styles.section}>
+          <View style={styles.card}>
+            <Text style={styles.bodyText}>
+              Le résumé et la transcription apparaissent quelques secondes après la fin de l'appel.
+            </Text>
+          </View>
+        </View>
+      )}
+
       {/* Transcription */}
-      {call.transcript && (
+      {!!call.transcript && (
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Transcription</Text>
           <View style={styles.card}>

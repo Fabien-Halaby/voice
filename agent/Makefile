@@ -3,7 +3,7 @@ PIP = pip
 VENV = venv
 ENV_FILE = .env
 
-.PHONY: help setup run clean lint
+.PHONY: help setup run clean lint test
 
 help:
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "\033[36m%-15s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -26,4 +26,7 @@ clean:
 
 lint:
 	./$(VENV)/bin/$(PIP) install flake8
-	./$(VENV)/bin/flake8 src main.py
+	./$(VENV)/bin/flake8 main.py core infrastructure providers repository usecase tests
+
+test:
+	./$(VENV)/bin/python -m unittest discover -s tests -t .

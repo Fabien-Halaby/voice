@@ -1,10 +1,10 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import {
   View, Text, StyleSheet, FlatList,
   TouchableOpacity, ActivityIndicator,
   TextInput, RefreshControl, Platform
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import LottieView from 'lottie-react-native';
 import { agentAPI, callAPI } from '../../services/api';
@@ -16,17 +16,6 @@ const INDIGO  = '#6366F1';
 const BG      = '#0D0D1A';
 const SURFACE = '#131B2A';
 const BORDER  = '#1E2D40';
-
-const MOCK_AGENTS: AgentPublic[] = [
-  { id: '1', name: 'Sophie', slug: 'dr-rakoto',   language: 'fr', personality: 'professional', voice_gender: 'female', company_id: 'c1', company_name: 'Cabinet Dr. Rakoto',    company_description: 'Médecin généraliste' },
-  { id: '2', name: 'Alex',   slug: 'techsupport', language: 'fr', personality: 'friendly',     voice_gender: 'male',   company_id: 'c2', company_name: 'TechSupport Pro',       company_description: 'Support informatique' },
-  { id: '3', name: 'Marie',  slug: 'airtravel',   language: 'fr', personality: 'friendly',     voice_gender: 'female', company_id: 'c3', company_name: 'AirTravel Agency',      company_description: 'Agence de voyage' },
-];
-
-const MOCK_CALLS: Call[] = [
-  { id: '1', agent_id: '1', client_id: '', company_id: 'c1', duration_sec: 68,  transcript: '', summary: 'Rendez-vous confirmé pour le 15 mars.', main_topic: 'Prise de RDV', sentiment: 'positive', was_escalated: false, started_at: new Date(Date.now() - 3600000).toISOString(),  ended_at: '' },
-  { id: '2', agent_id: '2', client_id: '', company_id: 'c2', duration_sec: 187, transcript: '', summary: 'Problème résolu après diagnostic.',      main_topic: 'Support PC',   sentiment: 'neutral',  was_escalated: false, started_at: new Date(Date.now() - 86400000).toISOString(), ended_at: '' },
-];
 
 export default function ClientHome() {
   const router = useRouter();
@@ -43,13 +32,14 @@ export default function ClientHome() {
       const data = await agentAPI.getAllPublic();
       setAgents(data.agents || []);
     } catch {
-      setAgents(MOCK_AGENTS);
+      // Plus d'agents fictifs : on ne propose pas d'appeler une entreprise qui n'existe pas.
+      setAgents([]);
     }
     try {
       const data = await callAPI.getHistory();
       setRecentCalls(data.calls?.slice(0, 3) || []);
     } catch {
-      setRecentCalls(MOCK_CALLS);
+      setRecentCalls([]);
     }
     finally {
       setLoading(false);
@@ -57,7 +47,8 @@ export default function ClientHome() {
     }
   }
 
-  useEffect(() => { load(); }, []);
+  // Recharge en revenant sur l'écran (par exemple après un appel).
+  useFocusEffect(useCallback(() => { load(); }, []));
   const onRefresh = useCallback(() => { setRefreshing(true); load(); }, []);
 
   async function handleLogout() {
@@ -66,8 +57,8 @@ export default function ClientHome() {
   }
 
   const filtered = agents.filter(a =>
-    a.name.toLowerCase().includes(search.toLowerCase()) ||
-    a.company_name.toLowerCase().includes(search.toLowerCase())
+    (a.name || '').toLowerCase().includes(search.toLowerCase()) ||
+    (a.company_name || '').toLowerCase().includes(search.toLowerCase())
   );
 
   function getSentiment(sent: string) {

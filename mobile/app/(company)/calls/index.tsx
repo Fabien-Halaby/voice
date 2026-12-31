@@ -1,12 +1,13 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import {
   View, Text, StyleSheet, FlatList,
   TouchableOpacity, ActivityIndicator, RefreshControl,
   Dimensions
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Call } from '../../../types';
+import { callAPI } from '../../../services/api';
 
 const { width } = Dimensions.get('window');
 const BLUE = '#1CB0F6';
@@ -14,65 +15,34 @@ const BG = '#0D0D1A';
 const SURFACE = '#131B2A';
 const BORDER = '#1E2D40';
 
-const MOCK_CALLS: Call[] = [
-  {
-    id: '1', main_topic: 'Problème de livraison',
-    started_at: new Date().toISOString(), ended_at: '',
-    duration_sec: 187, sentiment: 'negative', was_escalated: true,
-    summary: 'Client mécontent de son colis non reçu.',
-    agent_id: '', client_id: '', company_id: '', transcript: '',
-  },
-  {
-    id: '2', main_topic: 'Demande de remboursement',
-    started_at: new Date(Date.now() - 3600000).toISOString(), ended_at: '',
-    duration_sec: 94, sentiment: 'neutral', was_escalated: false,
-    summary: 'Client souhaite un remboursement partiel.',
-    agent_id: '', client_id: '', company_id: '', transcript: '',
-  },
-  {
-    id: '3', main_topic: 'Renseignement horaires',
-    started_at: new Date(Date.now() - 7200000).toISOString(), ended_at: '',
-    duration_sec: 42, sentiment: 'positive', was_escalated: false,
-    summary: 'Client satisfait, question simple résolue.',
-    agent_id: '', client_id: '', company_id: '', transcript: '',
-  },
-  {
-    id: '4', main_topic: 'Réservation table',
-    started_at: new Date(Date.now() - 86400000).toISOString(), ended_at: '',
-    duration_sec: 68, sentiment: 'positive', was_escalated: false,
-    summary: 'Réservation confirmée pour 4 personnes.',
-    agent_id: '', client_id: '', company_id: '', transcript: '',
-  },
-  {
-    id: '5', main_topic: 'Réclamation produit défectueux',
-    started_at: new Date(Date.now() - 172800000).toISOString(), ended_at: '',
-    duration_sec: 312, sentiment: 'negative', was_escalated: true,
-    summary: 'Produit endommagé à la réception.',
-    agent_id: '', client_id: '', company_id: '', transcript: '',
-  },
-  {
-    id: '6', main_topic: 'Question sur abonnement',
-    started_at: new Date(Date.now() - 259200000).toISOString(), ended_at: '',
-    duration_sec: 55, sentiment: 'neutral', was_escalated: false,
-    summary: 'Client demande les détails de son abonnement.',
-    agent_id: '', client_id: '', company_id: '', transcript: '',
-  },
-];
-
 export default function CallsScreen() {
   const router = useRouter();
   const [calls, setCalls] = useState<Call[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  useEffect(() => {
-    setTimeout(() => { setCalls(MOCK_CALLS); setLoading(false); }, 600);
+  // Avant, cet écran n'affichait que des appels fictifs. Il charge maintenant
+  // les vrais appels, et se met à jour chaque fois qu'on y revient.
+  const load = useCallback(async () => {
+    try {
+      const data = await callAPI.getHistory();
+      setCalls(data.calls || []);
+      setLoadError(null);
+    } catch (e: any) {
+      setLoadError(e?.message || 'Impossible de charger les appels');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
   }, []);
+
+  useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
-    setTimeout(() => { setCalls(MOCK_CALLS); setRefreshing(false); }, 800);
-  }, []);
+    load();
+  }, [load]);
 
   function formatDuration(sec: number) {
     const m = Math.floor(sec / 60);
@@ -107,7 +77,7 @@ export default function CallsScreen() {
   const escalated  = calls.filter(c => c.was_escalated).length;
   const positifs   = calls.filter(c => c.sentiment === 'positive').length;
   const avgDur     = total > 0
-    ? Math.round(calls.reduce((a, c) => a + c.duration_sec, 0) / total)
+    ? Math.round(calls.reduce((a, c) => a + (c.duration_sec || 0), 0) / total)
     : 0;
   const rate       = total > 0 ? Math.round((positifs / total) * 100) : 0;
 
@@ -176,9 +146,11 @@ export default function CallsScreen() {
             <View style={s.emptyIconBox}>
               <Ionicons name="call-outline" size={32} color="#2A3A4A" />
             </View>
-            <Text style={s.emptyTitle}>Aucun appel</Text>
+            <Text style={s.emptyTitle}>{loadError ? 'Chargement impossible' : 'Aucun appel'}</Text>
             <Text style={s.emptySubtitle}>
-              Les appels apparaîtront ici dès que vos clients contacteront votre agent
+              {loadError
+                ? `${loadError}. Tirez vers le bas pour réessayer.`
+                : 'Les appels apparaîtront ici dès que vos clients contacteront votre agent'}
             </Text>
           </View>
         )}
@@ -202,13 +174,13 @@ export default function CallsScreen() {
                     </Text>
                     <View style={s.cardMeta}>
                       <Ionicons name="time-outline" size={10} color="#3A4A5A" />
-                      <Text style={s.cardMetaText}>{formatDuration(item.duration_sec)}</Text>
+                      <Text style={s.cardMetaText}>{formatDuration(item.duration_sec || 0)}</Text>
                       <Text style={s.cardMetaDot}>·</Text>
                       <Text style={s.cardMetaText}>{formatDate(item.started_at)}</Text>
                     </View>
                   </View>
                   <View style={s.cardRight}>
-                    {item.was_escalated && (
+                    {!!item.was_escalated && (
                       <View style={s.escalatedPill}>
                         <Ionicons name="warning-outline" size={9} color="#F59E0B" />
                         <Text style={s.escalatedText}>Escaladé</Text>

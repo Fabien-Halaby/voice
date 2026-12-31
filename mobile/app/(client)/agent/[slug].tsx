@@ -19,11 +19,17 @@ export default function AgentProfile() {
   const [agent, setAgent]     = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
+  // L'écran reste monté d'un agent à l'autre : on vide l'ancien agent tout de
+  // suite, sinon le bouton Appeler pouvait appeler l'entreprise précédente.
   useEffect(() => {
+    let cancelled = false;
+    setAgent(null);
+    setLoading(true);
     agentAPI.getPublic(slug)
-      .then(data => setAgent(data))
-      .catch(() => setAgent(null))
-      .finally(() => setLoading(false));
+      .then(data => { if (!cancelled) setAgent(data); })
+      .catch(() => { if (!cancelled) setAgent(null); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
   }, [slug]);
 
   if (loading) {

@@ -1,9 +1,10 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import {
   View, Text, StyleSheet, ScrollView,
   ActivityIndicator, RefreshControl
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from 'expo-router';
 import { analyticsAPI } from '../../services/api';
 import { Analytics } from '../../types';
 
@@ -12,13 +13,6 @@ const INDIGO = '#6366F1';
 const BG     = '#0D0D1A';
 const SURFACE= '#131B2A';
 const BORDER = '#1E2D40';
-
-const MOCK: Analytics = {
-  total_calls: 42,
-  resolved_by_ai: 36,
-  escalated: 6,
-  avg_duration: 124,
-};
 
 export default function AnalyticsScreen() {
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
@@ -30,14 +24,14 @@ export default function AnalyticsScreen() {
       const data = await analyticsAPI.get();
       setAnalytics(data);
     } catch {
-      setAnalytics(MOCK);
+      setAnalytics(null);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
   }
 
-  useEffect(() => { load(); }, []);
+  useFocusEffect(useCallback(() => { load(); }, []));
   const onRefresh = useCallback(() => { setRefreshing(true); load(); }, []);
 
   if (loading) {
@@ -65,7 +59,7 @@ export default function AnalyticsScreen() {
       {/* ── Titre ── */}
       <View style={s.pageHeader}>
         <Text style={s.pageTitle}>Analytics</Text>
-        <Text style={s.pageSubtitle}>Performance de votre agent IA</Text>
+        <Text style={s.pageSubtitle}>Performance de votre agent IA aujourd'hui</Text>
       </View>
 
       {/* ── KPI banner ── */}

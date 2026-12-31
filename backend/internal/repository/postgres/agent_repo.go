@@ -69,6 +69,7 @@ func (r *AgentRepo) FindByCompanyID(companyID string) (*domain.Agent, error) {
 		    greeting, COALESCE(farewell,''), knowledge_base, is_active, slug
 		FROM agents
 		WHERE company_id = $1
+		ORDER BY is_active DESC, created_at DESC
 		LIMIT 1
 	`
 	return r.scanAgent(query, companyID)

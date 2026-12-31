@@ -233,7 +233,7 @@ export default function AgentScreen() {
           <InfoRow icon="language-outline"           color="#10B981"   label="Langue"         value={agent?.language || '—'} border />
           <InfoRow icon="chatbubble-outline"         color={BLUE}      label="Accueil"        value={agent?.greeting      || '—'} border />
           <InfoRow icon="document-text-outline"      color="#10B981"   label="Connaissances"  value={agent?.knowledge_base || '—'} border multiline />
-          {agent?.slug && (
+          {!!agent?.slug && (
             <InfoRow icon="link-outline"             color="#F59E0B"   label="Slug"           value={agent.slug} border />
           )}
         </View>

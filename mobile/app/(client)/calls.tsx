@@ -1,10 +1,10 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import {
   View, Text, StyleSheet, FlatList,
   TouchableOpacity, ActivityIndicator,
   RefreshControl, Platform
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { callAPI } from '../../services/api';
 import { Call } from '../../types';
@@ -13,12 +13,6 @@ const BLUE    = '#1CB0F6';
 const BG      = '#0D0D1A';
 const SURFACE = '#131B2A';
 const BORDER  = '#1E2D40';
-
-const MOCK: Call[] = [
-  { id: '1', agent_id: '1', client_id: '', company_id: 'c1', duration_sec: 68,  transcript: '', summary: 'Rendez-vous confirmé pour le 15 mars.', main_topic: 'Prise de RDV', sentiment: 'positive', was_escalated: false, started_at: new Date(Date.now() - 3600000).toISOString(),   ended_at: '' },
-  { id: '2', agent_id: '2', client_id: '', company_id: 'c2', duration_sec: 187, transcript: '', summary: 'Problème résolu après diagnostic.',      main_topic: 'Support PC',   sentiment: 'neutral',  was_escalated: false, started_at: new Date(Date.now() - 86400000).toISOString(),  ended_at: '' },
-  { id: '3', agent_id: '3', client_id: '', company_id: 'c3', duration_sec: 45,  transcript: '', summary: 'Vol réservé avec succès.',               main_topic: 'Réservation',  sentiment: 'positive', was_escalated: false, started_at: new Date(Date.now() - 172800000).toISOString(), ended_at: '' },
-];
 
 export default function ClientCalls() {
   const router = useRouter();
@@ -31,14 +25,14 @@ export default function ClientCalls() {
       const data = await callAPI.getHistory();
       setCalls(data.calls || []);
     } catch {
-      setCalls(MOCK);
+      setCalls([]);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
   }
 
-  useEffect(() => { load(); }, []);
+  useFocusEffect(useCallback(() => { load(); }, []));
   const onRefresh = useCallback(() => { setRefreshing(true); load(); }, []);
 
   function getSentiment(sent: string) {

@@ -77,6 +77,7 @@ export interface Analytics {
 
 export interface Notification {
   id: string;
+  call_id?: string;
   type: string;
   message: string;
   is_read: boolean;
