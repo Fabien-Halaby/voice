@@ -78,5 +78,8 @@ func (s *Service) GenerateAgentToken(roomName string) (string, error) {
 }
 
 func (s *Service) URL() string {
+	if s.url != "" {
+		return s.url
+	}
 	return os.Getenv("LIVEKIT_URL")
 }

@@ -30,6 +30,9 @@ class Config:
     # Voix
     deepgram_tts_model: str = "aura-2-agathe-fr"
 
+    # Modèle Groq pour le résumé de fin d'appel
+    groq_summary_model: str = "llama-3.3-70b-versatile"
+
     @classmethod
     def load(cls) -> "Config":
         return cls(
@@ -47,4 +50,5 @@ class Config:
             llm_provider=os.getenv("LLM_PROVIDER", "groq"),
             tts_provider=os.getenv("TTS_PROVIDER", "deepgram"),
             deepgram_tts_model=os.getenv("DEEPGRAM_TTS_MODEL", "aura-2-agathe-fr"),
+            groq_summary_model=os.getenv("GROQ_SUMMARY_MODEL", "llama-3.3-70b-versatile"),
         )

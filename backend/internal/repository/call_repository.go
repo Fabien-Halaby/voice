@@ -11,5 +11,5 @@ type CallRepository interface {
 	GetAnalytics(companyID string) (*domain.AnalyticsDaily, error)
 	CreateNotification(n *domain.Notification) error
 	FindNotificationsByCompany(companyID string) ([]domain.Notification, error)
-	MarkNotificationRead(id string) error
+	MarkNotificationRead(id, companyID string) error
 }

@@ -52,6 +52,7 @@ type AnalyticsResponse struct {
 
 type NotificationResponse struct {
 	ID        string    `json:"id"`
+	CallID    string    `json:"call_id,omitempty"`
 	Type      string    `json:"type"`
 	Message   string    `json:"message"`
 	IsRead    bool      `json:"is_read"`

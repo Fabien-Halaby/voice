@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Platform } from 'react-native';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalParticipant, AudioSession, LiveKitRoom } from '@livekit/react-native';
 import { callAPI } from '../../../services/api';
@@ -90,66 +90,107 @@ function CallScreen({ onEnd }: { onEnd: () => void }) {
   );
 }
 
+type Phase = 'connecting' | 'in_call' | 'ending' | 'error';
+
+// Cet écran est un onglet caché : il reste monté quand on revient en arrière.
+// Avant, l'appel ne démarrait qu'au premier affichage, donc au deuxième appel
+// l'écran gardait l'état « appel terminé » et affichait « Erreur de connexion ».
+// Maintenant l'appel démarre à chaque fois que l'écran s'affiche, et il est
+// raccroché proprement quand on le quitte.
 export default function CallPage() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
 
-  const [wsUrl, setWsUrl]     = useState<string | null>(null);
-  const [token, setToken]     = useState<string | null>(null);
-  const [callId, setCallId]   = useState<string | null>(null);
-  const [error, setError]     = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const callIdRef = useRef<string | null>(null);
+  const [phase, setPhase]   = useState<Phase>('connecting');
+  const [error, setError]   = useState<string | null>(null);
+  const [conn, setConn]     = useState<{ url: string; token: string } | null>(null);
 
-  const endingRef   = useRef(false);
+  const callIdRef  = useRef<string | null>(null);
+  const endingRef  = useRef(false);
+  const attemptRef = useRef(0);
 
-  useEffect(() => {
-    AudioSession.startAudioSession();
-    startCall();
-    return () => { AudioSession.stopAudioSession(); };
-  }, []);
-
-  async function startCall() {
-    endingRef.current = false;
-    callIdRef.current = null;
-
-    setWsUrl(null);
-    setToken(null);
-    setCallId(null);
-    setLoading(true);
-    setError(null);
-
-    try {
-      const data = await callAPI.startByCompany(id);
-      setWsUrl(data.livekit_url);
-      setToken(data.token);
-      setCallId(data.call_id);
-      callIdRef.current = data.call_id;
-    } catch (e: any) {
-      setError(e.message || "Impossible de démarrer l'appel");
-    } finally {
-      setLoading(false);
+  const goBack = useCallback(() => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/(client)/home');
     }
-  }
+  }, [router]);
 
-  async function handleEnd() {
+  const endCall = useCallback((navigate: boolean) => {
     if (endingRef.current) {
       return;
     }
     endingRef.current = true;
 
-    setToken(null);
-    setWsUrl(null);
+    const callId = callIdRef.current;
+    callIdRef.current = null;
+    setPhase('ending');
+    setConn(null);
+
+    // On n'attend pas la réponse du serveur pour fermer l'écran.
+    if (callId) {
+      callAPI.end(callId).catch(() => {});
+    }
+    if (navigate) {
+      goBack();
+    }
+  }, [goBack]);
+
+  const startCall = useCallback(async () => {
+    const attempt = ++attemptRef.current;
+    endingRef.current = false;
+    callIdRef.current = null;
+    setConn(null);
+    setError(null);
+    setPhase('connecting');
+
+    if (!id) {
+      setError("Entreprise introuvable");
+      setPhase('error');
+      return;
+    }
 
     try {
-      if (callIdRef.current) {
-        await callAPI.end(callIdRef.current);
-      }
-    } catch {}
-    router.back();
-  }
+      await AudioSession.startAudioSession();
+      const data = await callAPI.startByCompany(id);
 
-  if (loading) {
+      // L'écran a été quitté pendant la connexion : on clôture cet appel.
+      if (attempt !== attemptRef.current) {
+        callAPI.end(data.call_id).catch(() => {});
+        return;
+      }
+      if (!data?.token || !data?.livekit_url) {
+        throw new Error("Le serveur n'a pas renvoyé les informations d'appel");
+      }
+
+      callIdRef.current = data.call_id;
+      setConn({ url: data.livekit_url, token: data.token });
+      setPhase('in_call');
+    } catch (e: any) {
+      if (attempt !== attemptRef.current) {
+        return;
+      }
+      setError(e?.message || "Impossible de démarrer l'appel");
+      setPhase('error');
+    }
+  }, [id]);
+
+  useFocusEffect(
+    useCallback(() => {
+      startCall();
+      return () => {
+        attemptRef.current++;
+        endCall(false);
+        AudioSession.stopAudioSession();
+      };
+    }, [startCall, endCall])
+  );
+
+  const handleHangUp      = useCallback(() => endCall(true), [endCall]);
+  const handleDisconnected = useCallback(() => endCall(true), [endCall]);
+
+  if (phase === 'connecting' || phase === 'ending') {
     return (
       <View style={s.fullscreen}>
         <View style={s.centered}>
@@ -160,13 +201,15 @@ export default function CallPage() {
             </View>
           </View>
           <ActivityIndicator color={BLUE} size="large" style={{ marginTop: 32 }} />
-          <Text style={s.connectingText}>Connexion en cours...</Text>
+          <Text style={s.connectingText}>
+            {phase === 'ending' ? "Fin de l'appel..." : 'Connexion en cours...'}
+          </Text>
         </View>
       </View>
     );
   }
 
-  if (error || !wsUrl || !token) {
+  if (phase === 'error' || !conn) {
     return (
       <View style={s.fullscreen}>
         <View style={s.centered}>
@@ -175,7 +218,7 @@ export default function CallPage() {
           <TouchableOpacity style={s.retryBtn} onPress={startCall}>
             <Text style={s.retryText}>Réessayer</Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => router.back()} style={{ marginTop: 12 }}>
+          <TouchableOpacity onPress={goBack} style={{ marginTop: 12 }}>
             <Text style={s.backText}>Retour</Text>
           </TouchableOpacity>
         </View>
@@ -186,15 +229,15 @@ export default function CallPage() {
   return (
     <View style={s.fullscreen}>
       <LiveKitRoom
-        key={token}
-        serverUrl={wsUrl}
-        token={token}
+        key={conn.token}
+        serverUrl={conn.url}
+        token={conn.token}
         connect={true}
         audio={true}
         video={false}
-        onDisconnected={handleEnd}
+        onDisconnected={handleDisconnected}
       >
-        <CallScreen key={token} onEnd={handleEnd} />
+        <CallScreen key={conn.token} onEnd={handleHangUp} />
       </LiveKitRoom>
     </View>
   );

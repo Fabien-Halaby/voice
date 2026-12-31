@@ -1,10 +1,12 @@
 package handler
 
 import (
+	"errors"
 	"log"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"voicedesk-api/internal/domain"
 	"voicedesk-api/internal/dto"
 	"voicedesk-api/internal/usecase"
 )
@@ -28,7 +30,7 @@ func (h *CallHandler) Start(c *gin.Context) {
 
 	result, err := h.callUC.Start(req.AgentID, clientID)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Impossible de démarrer l'appel"})
+		writeStartError(c, err)
 		return
 	}
 
@@ -54,7 +56,7 @@ func (h *CallHandler) StartByCompany(c *gin.Context) {
 	output, err := h.callUC.StartByCompany(req.CompanyID, clientID)
 	if err != nil {
 		log.Printf("Error starting call: %v", err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Impossible de démarrer l'appel: " + err.Error()})
+		writeStartError(c, err)
 		return
 	}
 
@@ -69,13 +71,16 @@ func (h *CallHandler) StartByCompany(c *gin.Context) {
 func (h *CallHandler) End(c *gin.Context) {
 	id := c.Param("id")
 
+	// Le corps est facultatif : l'application envoie souvent `{}`.
 	var req dto.EndCallRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
+	if c.Request.ContentLength != 0 {
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
 	}
 
-	call, err := h.callUC.End(id, usecase.EndCallInput{
+	call, err := h.callUC.End(id, c.GetString("user_id"), c.GetString("role"), c.GetString("company_id"), usecase.EndCallInput{
 		Transcript:   req.Transcript,
 		Summary:      req.Summary,
 		MainTopic:    req.MainTopic,
@@ -84,7 +89,7 @@ func (h *CallHandler) End(c *gin.Context) {
 	})
 
 	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Appel introuvable"})
+		writeCallError(c, err)
 		return
 	}
 
@@ -96,7 +101,7 @@ func (h *CallHandler) GetHistory(c *gin.Context) {
 	role     := c.GetString("role")
 	companyID := c.GetString("company_id")
 
-	var calls []interface{}
+	calls := []interface{}{}
 
 	if role == "company" {
 		result, err := h.callUC.GetByCompany(companyID)
@@ -124,9 +129,9 @@ func (h *CallHandler) GetHistory(c *gin.Context) {
 func (h *CallHandler) GetDetail(c *gin.Context) {
 	id := c.Param("id")
 
-	call, err := h.callUC.GetByID(id)
+	call, err := h.callUC.GetByID(id, c.GetString("user_id"), c.GetString("role"), c.GetString("company_id"))
 	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Appel introuvable"})
+		writeCallError(c, err)
 		return
 	}
 
@@ -159,10 +164,11 @@ func (h *CallHandler) GetNotifications(c *gin.Context) {
 		return
 	}
 
-	var response []dto.NotificationResponse
+	response := []dto.NotificationResponse{}
 	for _, n := range notifs {
 		response = append(response, dto.NotificationResponse{
 			ID:        n.ID,
+			CallID:    n.CallID,
 			Type:      n.Type,
 			Message:   n.Message,
 			IsRead:    n.IsRead,
@@ -176,10 +182,33 @@ func (h *CallHandler) GetNotifications(c *gin.Context) {
 func (h *CallHandler) MarkNotificationRead(c *gin.Context) {
 	id := c.Param("id")
 
-	if err := h.callUC.MarkNotificationRead(id); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Erreur"})
+	if err := h.callUC.MarkNotificationRead(id, c.GetString("company_id")); err != nil {
+		switch {
+		case errors.Is(err, domain.ErrNotFound), errors.Is(err, domain.ErrUnauthorized):
+			c.JSON(http.StatusNotFound, gin.H{"error": "Notification introuvable"})
+		default:
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Erreur"})
+		}
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "Notification marquée comme lue"})
+}
+
+func writeStartError(c *gin.Context, err error) {
+	if errors.Is(err, domain.ErrNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Cet agent n'est pas disponible pour le moment"})
+		return
+	}
+	c.JSON(http.StatusInternalServerError, gin.H{"error": "Impossible de démarrer l'appel"})
+}
+
+func writeCallError(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, domain.ErrNotFound), errors.Is(err, domain.ErrUnauthorized):
+		// Même réponse dans les deux cas pour ne pas révéler les appels des autres.
+		c.JSON(http.StatusNotFound, gin.H{"error": "Appel introuvable"})
+	default:
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Erreur serveur"})
+	}
 }

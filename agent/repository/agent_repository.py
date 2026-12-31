@@ -1,6 +1,28 @@
+import logging
+
 import asyncpg
-from core.entities import AgentConfig
+
+from core.entities import AgentConfig, CallResult
 from infrastructure.config import Config
+
+logger = logging.getLogger("voicedesk.repository")
+
+
+def _row_to_agent(row) -> AgentConfig:
+    # asyncpg renvoie des objets UUID : on les convertit en texte.
+    return AgentConfig(
+        id=str(row["id"]),
+        company_id=str(row["company_id"]),
+        name=row["name"] or "Assistant",
+        voice_gender=row["voice_gender"] or "female",
+        language=row["language"] or "fr",
+        personality=row["personality"] or "friendly",
+        greeting=row["greeting"] or "",
+        farewell=row["farewell"] or "",
+        knowledge_base=row["knowledge_base"] or "",
+        slug=row["slug"] or "",
+    )
+
 
 class AgentRepository:
     def __init__(self, config: Config):
@@ -8,42 +30,34 @@ class AgentRepository:
         self._pool = None
 
     async def connect(self):
+        if self._pool is not None:
+            return
         self._pool = await asyncpg.create_pool(
             host=self.config.db_host,
             port=self.config.db_port,
             user=self.config.db_user,
             password=self.config.db_password,
             database=self.config.db_name,
+            min_size=1,
+            max_size=3,
         )
 
     async def close(self):
         if self._pool:
             await self._pool.close()
+            self._pool = None
 
     async def find_by_id(self, agent_id: str) -> AgentConfig | None:
         query = """
             SELECT id, company_id, name, voice_gender, language,
-                   personality, greeting, COALESCE(farewell, ''),
+                   personality, greeting, COALESCE(farewell, '') AS farewell,
                    knowledge_base, slug
             FROM agents
             WHERE id = $1 AND is_active = true
         """
         async with self._pool.acquire() as conn:
             row = await conn.fetchrow(query, agent_id)
-            if not row:
-                return None
-            return AgentConfig(
-                id=row["id"],
-                company_id=row["company_id"],
-                name=row["name"],
-                voice_gender=row["voice_gender"],
-                language=row["language"],
-                personality=row["personality"],
-                greeting=row["greeting"],
-                farewell=row["farewell"],
-                knowledge_base=row["knowledge_base"],
-                slug=row["slug"],
-            )
+            return _row_to_agent(row) if row else None
 
     async def find_by_room(self, room_name: str) -> AgentConfig | None:
         query = """
@@ -56,17 +70,49 @@ class AgentRepository:
         """
         async with self._pool.acquire() as conn:
             row = await conn.fetchrow(query, room_name)
-            if not row:
-                return None
-            return AgentConfig(
-                id=row["id"],
-                company_id=row["company_id"],
-                name=row["name"],
-                voice_gender=row["voice_gender"],
-                language=row["language"],
-                personality=row["personality"],
-                greeting=row["greeting"],
-                farewell=row["farewell"],
-                knowledge_base=row["knowledge_base"],
-                slug=row["slug"],
+            return _row_to_agent(row) if row else None
+
+    async def find_call_id_by_room(self, room_name: str) -> str | None:
+        query = "SELECT id FROM calls WHERE livekit_room = $1 LIMIT 1"
+        async with self._pool.acquire() as conn:
+            row = await conn.fetchrow(query, room_name)
+            return str(row["id"]) if row else None
+
+    async def save_call_result(self, result: CallResult) -> None:
+        """Enregistre la transcription, le résumé et l'escalade d'un appel.
+
+        Si l'application mobile a déjà clôturé l'appel, on garde sa date de fin
+        et sa durée. Sinon on les calcule à partir de la durée mesurée ici.
+        """
+        query = """
+            UPDATE calls SET
+                transcript    = COALESCE(NULLIF($2, ''), transcript),
+                summary       = COALESCE(NULLIF($3, ''), summary),
+                main_topic    = COALESCE(NULLIF($4, ''), main_topic),
+                sentiment     = COALESCE(NULLIF($5, ''), sentiment),
+                was_escalated = COALESCE(was_escalated, false) OR $6,
+                duration_sec  = COALESCE(duration_sec, $7::int),
+                ended_at      = COALESCE(ended_at, started_at + make_interval(secs => $7::int))
+            WHERE id = $1
+        """
+        async with self._pool.acquire() as conn:
+            await conn.execute(
+                query,
+                result.call_id,
+                result.transcript,
+                result.summary,
+                result.main_topic,
+                result.sentiment,
+                result.was_escalated,
+                int(result.duration_sec),
             )
+
+    async def create_notification(
+        self, company_id: str, call_id: str, kind: str, message: str
+    ) -> None:
+        query = """
+            INSERT INTO notifications (company_id, call_id, type, message)
+            VALUES ($1, $2, $3, $4)
+        """
+        async with self._pool.acquire() as conn:
+            await conn.execute(query, company_id, call_id, kind, message)
