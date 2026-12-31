@@ -20,6 +20,7 @@ func NewCallRepo(db *pgxpool.Pool) *CallRepo {
 
 type callRow struct {
 	ID           string
+	Channel      string
 	AgentID      string
 	ClientID     string
 	CompanyID    string
@@ -36,15 +37,15 @@ type callRow struct {
 
 func (r *CallRepo) Create(call *domain.Call) (*domain.Call, error) {
 	query := `
-		INSERT INTO calls (id, agent_id, client_id, company_id, livekit_room, started_at)
-		VALUES ($1, $2, $3, $4, $5, $6)
+		INSERT INTO calls (id, agent_id, client_id, company_id, livekit_room, started_at, channel)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
 		RETURNING id, agent_id, client_id, company_id, livekit_room, started_at
 	`
 
 	var row callRow
 	err := r.db.QueryRow(context.Background(), query,
 		call.ID, call.AgentID, call.ClientID,
-		call.CompanyID, call.LiveKitRoom, call.StartedAt,
+		call.CompanyID, call.LiveKitRoom, call.StartedAt, channelOrDefault(call.Channel),
 	).Scan(
 		&row.ID, &row.AgentID, &row.ClientID,
 		&row.CompanyID, &row.LiveKitRoom, &row.StartedAt,
@@ -76,7 +77,7 @@ func (r *CallRepo) Update(call *domain.Call) (*domain.Call, error) {
 		RETURNING id, agent_id, client_id, company_id, livekit_room,
 		          COALESCE(duration_sec, 0), COALESCE(transcript,''), COALESCE(summary,''),
 		          COALESCE(main_topic,''), COALESCE(sentiment,''),
-		          COALESCE(was_escalated, false), started_at, COALESCE(ended_at, NOW())
+		          COALESCE(was_escalated, false), started_at, COALESCE(ended_at, NOW()), channel
 	`
 	var row callRow
 	err := r.db.QueryRow(context.Background(), query,
@@ -87,7 +88,7 @@ func (r *CallRepo) Update(call *domain.Call) (*domain.Call, error) {
 		&row.ID, &row.AgentID, &row.ClientID, &row.CompanyID,
 		&row.LiveKitRoom, &row.DurationSec, &row.Transcript, &row.Summary,
 		&row.MainTopic, &row.Sentiment, &row.WasEscalated,
-		&row.StartedAt, &row.EndedAt,
+		&row.StartedAt, &row.EndedAt, &row.Channel,
 	)
 
 	if err != nil {
@@ -107,7 +108,7 @@ func (r *CallRepo) FindByID(id string) (*domain.Call, error) {
 		       COALESCE(transcript,''), COALESCE(summary,''),
 		       COALESCE(main_topic,''), COALESCE(sentiment,''),
 		       COALESCE(was_escalated, false), started_at,
-		       COALESCE(ended_at, NOW())
+		       COALESCE(ended_at, NOW()), channel
 		FROM calls WHERE id = $1
 	`
 
@@ -116,7 +117,7 @@ func (r *CallRepo) FindByID(id string) (*domain.Call, error) {
 		&row.ID, &row.AgentID, &row.ClientID, &row.CompanyID,
 		&row.LiveKitRoom, &row.DurationSec, &row.Transcript, &row.Summary,
 		&row.MainTopic, &row.Sentiment, &row.WasEscalated,
-		&row.StartedAt, &row.EndedAt,
+		&row.StartedAt, &row.EndedAt, &row.Channel,
 	)
 
 	if err != nil {
@@ -136,7 +137,7 @@ func (r *CallRepo) FindByCompanyID(companyID string, limit int) ([]domain.Call, 
 		       COALESCE(transcript,''), COALESCE(summary,''),
 		       COALESCE(main_topic,''), COALESCE(sentiment,''),
 		       COALESCE(was_escalated, false), started_at,
-		       COALESCE(ended_at, NOW())
+		       COALESCE(ended_at, NOW()), channel
 		FROM calls
 		WHERE company_id = $1
 		ORDER BY created_at DESC
@@ -152,7 +153,7 @@ func (r *CallRepo) FindByClientID(clientID string, limit int) ([]domain.Call, er
 		       COALESCE(transcript,''), COALESCE(summary,''),
 		       COALESCE(main_topic,''), COALESCE(sentiment,''),
 		       COALESCE(was_escalated, false), started_at,
-		       COALESCE(ended_at, NOW())
+		       COALESCE(ended_at, NOW()), channel
 		FROM calls
 		WHERE client_id = $1
 		ORDER BY created_at DESC
@@ -256,7 +257,7 @@ func (r *CallRepo) scanCalls(query string, arg interface{}, limit int) ([]domain
 			&row.ID, &row.AgentID, &row.ClientID, &row.CompanyID,
 			&row.LiveKitRoom, &row.DurationSec, &row.Transcript, &row.Summary,
 			&row.MainTopic, &row.Sentiment, &row.WasEscalated,
-			&row.StartedAt, &row.EndedAt,
+			&row.StartedAt, &row.EndedAt, &row.Channel,
 		); err != nil {
 			return nil, domain.ErrInternal
 		}
@@ -269,6 +270,7 @@ func (r *CallRepo) scanCalls(query string, arg interface{}, limit int) ([]domain
 func rowToCall(row callRow) *domain.Call {
 	return &domain.Call{
 		ID:           row.ID,
+		Channel:      row.Channel,
 		AgentID:      row.AgentID,
 		ClientID:     row.ClientID,
 		CompanyID:    row.CompanyID,
@@ -282,4 +284,11 @@ func rowToCall(row callRow) *domain.Call {
 		StartedAt:    row.StartedAt,
 		EndedAt:      row.EndedAt,
 	}
+}
+
+func channelOrDefault(channel string) string {
+	if channel == domain.ChannelChat {
+		return domain.ChannelChat
+	}
+	return domain.ChannelVoice
 }

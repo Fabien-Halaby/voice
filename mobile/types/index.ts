@@ -48,6 +48,7 @@ export interface AgentWithCompany extends Agent {
 
 export interface Call {
   id: string;
+  channel?: 'voice' | 'chat';
   agent_id: string;
   client_id: string;
   company_id: string;

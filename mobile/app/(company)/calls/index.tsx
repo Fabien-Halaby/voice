@@ -180,6 +180,12 @@ export default function CallsScreen() {
                     </View>
                   </View>
                   <View style={s.cardRight}>
+                    {item.channel === 'chat' && (
+                      <View style={s.chatPill}>
+                        <Ionicons name="chatbubble-outline" size={9} color="#6366F1" />
+                        <Text style={s.chatPillText}>Écrit</Text>
+                      </View>
+                    )}
                     {!!item.was_escalated && (
                       <View style={s.escalatedPill}>
                         <Ionicons name="warning-outline" size={9} color="#F59E0B" />
@@ -346,6 +352,8 @@ const s = StyleSheet.create({
     paddingHorizontal: 6, paddingVertical: 3,
     borderRadius: 5, borderWidth: 1, borderColor: '#2D1B0A',
   },
+  chatPill:     { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: '#6366F115', borderWidth: 1, borderColor: '#6366F130' },
+  chatPillText: { fontSize: 9, fontWeight: '700', color: '#6366F1' },
   escalatedText:{ fontSize: 9, color: '#F59E0B', fontWeight: '700' },
 
   // Empty

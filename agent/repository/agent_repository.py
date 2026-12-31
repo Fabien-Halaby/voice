@@ -72,11 +72,14 @@ class AgentRepository:
             row = await conn.fetchrow(query, room_name)
             return _row_to_agent(row) if row else None
 
-    async def find_call_id_by_room(self, room_name: str) -> str | None:
-        query = "SELECT id FROM calls WHERE livekit_room = $1 LIMIT 1"
+    async def find_call_by_room(self, room_name: str) -> tuple[str, str] | None:
+        """Renvoie (id de l'appel, canal « voice » ou « chat »)."""
+        query = "SELECT id, channel FROM calls WHERE livekit_room = $1 LIMIT 1"
         async with self._pool.acquire() as conn:
             row = await conn.fetchrow(query, room_name)
-            return str(row["id"]) if row else None
+            if not row:
+                return None
+            return str(row["id"]), row["channel"] or "voice"
 
     async def save_call_result(self, result: CallResult) -> None:
         """Enregistre la transcription, le résumé et l'escalade d'un appel.

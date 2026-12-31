@@ -45,11 +45,14 @@ async def entrypoint(ctx: JobContext):
 
     agent_config = None
     call_id = None
+    channel = "voice"
     try:
         await agent_repo.connect()
         agent_config = await agent_repo.find_by_room(room_name)
         if agent_config:
-            call_id = await agent_repo.find_call_id_by_room(room_name)
+            found = await agent_repo.find_call_by_room(room_name)
+            if found:
+                call_id, channel = found
     except Exception as e:
         # Sans base de données, l'appel marche quand même (sans historique).
         logger.error(f"Base de données injoignable : {e}")
@@ -59,8 +62,9 @@ async def entrypoint(ctx: JobContext):
         logger.warning(f"Room '{room_name}' non trouvée en DB → agent par défaut")
         agent_config = DEFAULT_AGENT
         call_id = None
+        channel = "chat" if room_name.startswith("chat-") else "voice"
 
-    await voice_usecase.run(ctx, agent_config, call_id=call_id)
+    await voice_usecase.run(ctx, agent_config, call_id=call_id, channel=channel)
 
 
 if __name__ == "__main__":

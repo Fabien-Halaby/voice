@@ -110,6 +110,15 @@ export default function AgentProfile() {
           </TouchableOpacity>
         </View>
         <Text style={s.callLabel}>Appeler l'agent</Text>
+
+        <TouchableOpacity
+          style={s.writeBtn}
+          onPress={() => router.push(`/(client)/chat/${agent.company_id}`)}
+          activeOpacity={0.85}
+        >
+          <Ionicons name="chatbubble-ellipses-outline" size={18} color={BLUE} />
+          <Text style={s.writeText}>Écrire à l'agent</Text>
+        </TouchableOpacity>
       </View>
 
     </View>
@@ -203,6 +212,8 @@ const s = StyleSheet.create({
     shadowOpacity: 0.5, shadowRadius: 12, elevation: 8,
   },
   callLabel: { fontSize: 13, color: '#4A5568', fontWeight: '600' },
+  writeBtn:  { marginTop: 18, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 14, borderWidth: 2, borderColor: `${BLUE}50`, backgroundColor: `${BLUE}12` },
+  writeText: { fontSize: 13, color: BLUE, fontWeight: '800' },
 });
 
 const chip = StyleSheet.create({

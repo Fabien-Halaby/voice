@@ -10,8 +10,14 @@ const (
 	SentimentNegative Sentiment = "negative"
 )
 
+const (
+	ChannelVoice = "voice"
+	ChannelChat  = "chat"
+)
+
 type Call struct {
 	ID           string    `json:"id"`
+	Channel      string    `json:"channel"`
 	AgentID      string    `json:"agent_id"`
 	ClientID     string    `json:"client_id"`
 	CompanyID    string    `json:"company_id"`
