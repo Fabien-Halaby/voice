@@ -60,7 +60,9 @@ export default function Dashboard() {
       setNotifications(list => list.map(x => x.id === n.id ? { ...x, is_read: true } : x));
       notificationsAPI.markRead(n.id).catch(() => {});
     }
-    if (n.call_id) {
+    if (n.type === 'appointment') {
+      router.push('/(company)/agenda');
+    } else if (n.call_id) {
       router.push(`/(company)/calls/${n.call_id}`);
     }
   }
@@ -175,6 +177,7 @@ export default function Dashboard() {
             <View style={styles.notifList}>
               {notifications.map(n => {
                 const urgent = n.type === 'escalation';
+                const booking = n.type === 'appointment';
                 return (
                   <TouchableOpacity
                     key={n.id}
@@ -188,7 +191,9 @@ export default function Dashboard() {
                   >
                     {urgent
                       ? <Ionicons name="call-outline" size={14} color="#FF9600" />
-                      : <View style={[styles.notifDot, !n.is_read && { backgroundColor: BLUE }]} />}
+                      : booking
+                        ? <Ionicons name="calendar-outline" size={14} color="#58CC02" />
+                        : <View style={[styles.notifDot, !n.is_read && { backgroundColor: BLUE }]} />}
                     <Text style={styles.notifText}>{n.message}</Text>
                   </TouchableOpacity>
                 );

@@ -26,6 +26,7 @@ func main() {
 	userRepo  := postgres.NewUserRepo(db.Pool)
 	agentRepo := postgres.NewAgentRepo(db.Pool)
 	callRepo  := postgres.NewCallRepo(db.Pool)
+	agendaRepo := postgres.NewAgendaRepo(db.Pool)
 
 	//! Services
 	livekitSvc := livekitsvc.NewService(cfg.LiveKitKey, cfg.LiveKitSecret, cfg.LiveKitURL)
@@ -35,15 +36,17 @@ func main() {
 	companyUC := usecase.NewCompanyUsecase(userRepo)
 	agentUC := usecase.NewAgentUsecase(agentRepo, userRepo)
 	callUC  := usecase.NewCallUsecase(callRepo, agentRepo, livekitSvc)
+	agendaUC := usecase.NewAgendaUsecase(agendaRepo)
 
 	//! Handlers
 	authH  := handler.NewAuthHandler(authUC)
     companyH := handler.NewCompanyHandler(authUC, companyUC)
 	agentH := handler.NewAgentHandler(agentUC)
 	callH  := handler.NewCallHandler(callUC)
+	agendaH := handler.NewAgendaHandler(agendaUC)
 
 	//! Router
-	router := delivery.NewRouter(authH, companyH, agentH, callH, db.Pool)
+	router := delivery.NewRouter(authH, companyH, agentH, callH, agendaH, db.Pool)
 	engine := router.Setup()
 
 	log.Printf("VoiceDesk API → http://0.0.0.0:%s", cfg.Port)

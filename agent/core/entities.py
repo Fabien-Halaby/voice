@@ -25,6 +25,7 @@ class CallSession:
     transcript: list[str] = field(default_factory=list)
     was_escalated: bool = False
     escalation_reason: str = ""
+    bookings: list[str] = field(default_factory=list)
 
     def add_transcript(self, speaker: str, text: str) -> None:
         text = (text or "").strip()

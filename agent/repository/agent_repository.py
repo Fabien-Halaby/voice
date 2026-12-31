@@ -116,3 +116,53 @@ class AgentRepository:
         """
         async with self._pool.acquire() as conn:
             await conn.execute(query, company_id, call_id, kind, message)
+
+    # ── Agenda ───────────────────────────────────────────────
+    async def get_booking_settings(self, company_id: str):
+        """Renvoie (slot_minutes, timezone, [(weekday, open_time, close_time)])."""
+        async with self._pool.acquire() as conn:
+            company = await conn.fetchrow(
+                "SELECT slot_minutes, timezone FROM companies WHERE id = $1", company_id
+            )
+            if not company:
+                return None
+            rows = await conn.fetch(
+                "SELECT weekday, open_time, close_time FROM business_hours WHERE company_id = $1",
+                company_id,
+            )
+        return (
+            company["slot_minutes"],
+            company["timezone"],
+            [(r["weekday"], r["open_time"], r["close_time"]) for r in rows],
+        )
+
+    async def get_booked_ranges(self, company_id: str, start, end):
+        """Rendez-vous actifs qui chevauchent [start, end)."""
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                """
+                SELECT starts_at, ends_at FROM appointments
+                WHERE company_id = $1 AND status = 'booked'
+                  AND starts_at < $3 AND ends_at > $2
+                """,
+                company_id, start, end,
+            )
+        return [(r["starts_at"], r["ends_at"]) for r in rows]
+
+    async def create_appointment(
+        self, company_id: str, call_id: str | None, customer_name: str,
+        customer_phone: str, reason: str, starts_at, ends_at,
+    ) -> str:
+        """Crée le rendez-vous. Lève asyncpg.exceptions.ExclusionViolationError
+        si le créneau vient d'être pris."""
+        async with self._pool.acquire() as conn:
+            row = await conn.fetchrow(
+                """
+                INSERT INTO appointments
+                    (company_id, call_id, customer_name, customer_phone, reason, starts_at, ends_at)
+                VALUES ($1, $2, $3, $4, NULLIF($5, ''), $6, $7)
+                RETURNING id
+                """,
+                company_id, call_id, customer_name, customer_phone, reason, starts_at, ends_at,
+            )
+        return str(row["id"])
