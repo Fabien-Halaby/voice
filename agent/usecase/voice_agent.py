@@ -15,6 +15,7 @@ from livekit.plugins import silero
 from core.entities import AgentConfig, CallResult, CallSession, CallSummary
 from core.interfaces import STTProvider, LLMProvider, TTSProvider
 from repository.agent_repository import AgentRepository
+from usecase.booking_service import BookingService
 from usecase.call_summary import CallSummarizer
 
 logger = logging.getLogger("voicedesk.agent")
@@ -28,7 +29,27 @@ PERSONALITIES = {
 }
 
 
-def build_instructions(config: AgentConfig) -> str:
+def booking_instructions(booking: BookingService | None) -> str:
+    if booking is None or not booking.enabled:
+        return """
+Rendez-vous :
+- Tu ne peux pas prendre de rendez-vous pour cette entreprise. Si le client en veut un,
+  utilise transfer_to_human pour que l'équipe le rappelle.
+"""
+    return f"""
+Rendez-vous :
+- Nous sommes le {booking.today_text()}.
+- Horaires de rendez-vous : {booking.opening_hours_text()}. Un rendez-vous dure {booking.settings.slot_minutes} minutes.
+- Pour proposer des horaires, appelle find_free_slots avec la date au format AAAA-MM-JJ
+  (calcule la date toi-même quand le client dit « demain » ou « lundi prochain »).
+- Propose deux ou trois créneaux, pas toute la liste.
+- Avant d'appeler book_appointment, il te faut le nom et le numéro de téléphone du client.
+  Répète la date, l'heure, le nom et le numéro, et attends que le client confirme.
+- Ne dis jamais qu'un rendez-vous est réservé tant que book_appointment ne l'a pas confirmé.
+"""
+
+
+def build_instructions(config: AgentConfig, booking: BookingService | None = None) -> str:
     knowledge = config.knowledge_base.strip() or "Aucune information détaillée n'a été fournie."
     personality = PERSONALITIES.get(config.personality, config.personality)
     return f"""
@@ -51,14 +72,16 @@ Passage à un humain :
 - Avant ou juste après, demande poliment son nom et un numéro de téléphone pour être rappelé,
   s'il ne les a pas déjà donnés. Répète le numéro pour le confirmer.
 - Dis ensuite au client qu'un membre de l'équipe va le recontacter. Ne promets pas d'heure précise.
+{booking_instructions(booking)}
     """
 
 
 class VoiceDeskAgent(Agent):
-    def __init__(self, config: AgentConfig, call: CallSession):
+    def __init__(self, config: AgentConfig, call: CallSession, booking: BookingService | None = None):
         self.config = config
         self.call = call
-        super().__init__(instructions=build_instructions(config))
+        self.booking = booking
+        super().__init__(instructions=build_instructions(config, booking))
 
     @function_tool()
     async def transfer_to_human(self, context: RunContext, reason: str) -> str:
@@ -78,6 +101,40 @@ class VoiceDeskAgent(Agent):
             "Si le client n'a pas encore donné son nom et son numéro de téléphone, demande-les maintenant. "
             "Dis-lui ensuite qu'un membre de l'équipe va le recontacter, sans promettre d'heure précise."
         )
+
+    @function_tool()
+    async def find_free_slots(self, context: RunContext, date: str) -> str:
+        """Donne les créneaux de rendez-vous encore libres pour un jour.
+
+        Args:
+            date: Le jour voulu par le client, au format AAAA-MM-JJ.
+        """
+        if self.booking is None:
+            return "La prise de rendez-vous n'est pas disponible pour cette entreprise."
+        return await self.booking.find_free_slots(date)
+
+    @function_tool()
+    async def book_appointment(
+        self,
+        context: RunContext,
+        date: str,
+        hour: str,
+        customer_name: str,
+        customer_phone: str,
+        reason: str = "",
+    ) -> str:
+        """Réserve un rendez-vous, seulement après confirmation du client.
+
+        Args:
+            date: Le jour du rendez-vous, au format AAAA-MM-JJ.
+            hour: L'heure de début, au format HH:MM, parmi les créneaux libres.
+            customer_name: Le nom du client.
+            customer_phone: Le numéro de téléphone du client.
+            reason: En quelques mots, l'objet du rendez-vous.
+        """
+        if self.booking is None:
+            return "La prise de rendez-vous n'est pas disponible pour cette entreprise."
+        return await self.booking.book(date, hour, customer_name, customer_phone, reason)
 
 
 class VoiceAgentUsecase:
@@ -139,7 +196,10 @@ class VoiceAgentUsecase:
             logger.info(f"Session fermée — room: {ctx.room.name}")
             ctx.shutdown(reason="session fermée")
 
-        agent = VoiceDeskAgent(config, call)
+        booking = BookingService(self.repo, config.company_id, call)
+        await booking.load()
+
+        agent = VoiceDeskAgent(config, call, booking)
 
         await session.start(
             room=ctx.room,
@@ -199,6 +259,8 @@ class VoiceAgentUsecase:
         contact = summary.contact_line()
         if contact:
             summary_text = f"{summary_text}\nCoordonnées du client : {contact}".strip()
+        if call.bookings:
+            summary_text = f"{summary_text}\nRendez-vous réservé : {'; '.join(call.bookings)}".strip()
         if escalated:
             reason = call.escalation_reason or "le client souhaite parler à une personne"
             summary_text = f"{summary_text}\nÀ rappeler : {reason}".strip()
@@ -232,7 +294,8 @@ class VoiceAgentUsecase:
                 else:
                     message += " Le client n'a pas laissé de coordonnées."
                 await self.repo.create_notification(config.company_id, call.call_id, "escalation", message)
-            else:
+            elif not call.bookings:
+                # Un rendez-vous a déjà sa propre alerte, envoyée au moment de la réservation.
                 await self.repo.create_notification(
                     config.company_id, call.call_id, "call_summary", f"Nouvel appel : {topic}"
                 )

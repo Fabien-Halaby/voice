@@ -88,3 +88,26 @@ export interface AuthResponse {
   token: string;
   user: User;
 }
+export interface BusinessHours {
+  weekday: number;      // 0 = dimanche … 6 = samedi
+  open_time: string;    // "HH:MM"
+  close_time: string;   // "HH:MM"
+}
+
+export interface AgendaSettings {
+  slot_minutes: number;
+  timezone: string;
+  hours: BusinessHours[];
+}
+
+export interface Appointment {
+  id: string;
+  call_id?: string;
+  customer_name: string;
+  customer_phone: string;
+  reason?: string;
+  starts_at: string;
+  ends_at: string;
+  local_start: string;  // "YYYY-MM-DD HH:MM", heure de l'entreprise
+  status: 'booked' | 'cancelled';
+}

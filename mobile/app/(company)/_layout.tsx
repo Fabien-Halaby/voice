@@ -99,6 +99,14 @@ export default function CompanyLayout() {
           }}
         />
         <Tabs.Screen
+          name="agenda"
+          options={{
+            tabBarIcon: ({ focused }) => (
+              <TabIcon name="calendar-outline" focused={focused} />
+            ),
+          }}
+        />
+        <Tabs.Screen
           name="share"
           options={{
             tabBarIcon: ({ focused }) => (

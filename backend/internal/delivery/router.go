@@ -13,6 +13,7 @@ type Router struct {
 	agentHandler   *handler.AgentHandler
 	callHandler    *handler.CallHandler
 	companyHandler *handler.CompanyHandler
+	agendaHandler  *handler.AgendaHandler
 	db             *pgxpool.Pool
 }
 
@@ -21,6 +22,7 @@ func NewRouter(
 	companyH *handler.CompanyHandler,
 	agentH   *handler.AgentHandler,
 	callH    *handler.CallHandler,
+	agendaH  *handler.AgendaHandler,
 	db       *pgxpool.Pool,
 ) *Router {
 	return &Router{
@@ -28,6 +30,7 @@ func NewRouter(
 		agentHandler:   agentH,
 		callHandler:    callH,
 		companyHandler: companyH,
+		agendaHandler:  agendaH,
 		db:             db,
 	}
 }
@@ -77,6 +80,11 @@ func (r *Router) Setup() *gin.Engine {
 		protected.GET("/analytics", r.callHandler.GetAnalytics)
 		protected.GET("/notifications", r.callHandler.GetNotifications)
 		protected.PUT("/notifications/:id/read", r.callHandler.MarkNotificationRead)
+
+		protected.GET("/agenda", r.agendaHandler.Get)
+		protected.PUT("/agenda", r.agendaHandler.Save)
+		protected.GET("/appointments", r.agendaHandler.ListAppointments)
+		protected.PUT("/appointments/:id/cancel", r.agendaHandler.CancelAppointment)
 	}
 
 	return engine

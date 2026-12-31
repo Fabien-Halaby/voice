@@ -4,7 +4,7 @@ import { storage } from './storage';
 import {
   AuthResponse, User, Company, Agent, Call,
   StartCallResponse, Analytics, Notification,
-  AgentPublic,
+  AgentPublic, AgendaSettings, Appointment,
 } from '../types';
 
 const api: AxiosInstance = axios.create({
@@ -128,5 +128,24 @@ export const notificationsAPI = {
   },
   async markRead(id: string): Promise<void> {
     await api.put(`/notifications/${id}/read`);
+  },
+};
+
+// ── Agenda ────────────────────────────────────────────
+export const agendaAPI = {
+  async get(): Promise<AgendaSettings> {
+    const res = await api.get('/agenda');
+    return res.data;
+  },
+  async save(settings: AgendaSettings): Promise<AgendaSettings> {
+    const res = await api.put('/agenda', settings);
+    return res.data;
+  },
+  async appointments(): Promise<{ appointments: Appointment[] }> {
+    const res = await api.get('/appointments');
+    return res.data;
+  },
+  async cancel(id: string): Promise<void> {
+    await api.put(`/appointments/${id}/cancel`);
   },
 };
