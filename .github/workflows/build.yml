@@ -2,6 +2,7 @@
 # - Serveur Go : compilation + go vet
 # - Agent Python : installation des dépendances + tests
 # - Appli mobile : APK Android téléchargeable dans l'onglet Actions
+# - Appli web (entreprises) : vérification et construction Next.js, sans mise en ligne
 # Aucun compte ni secret n'est nécessaire (pas d'EAS) : l'APK est construit
 # directement sur la machine de GitHub avec expo prebuild + Gradle.
 name: Build
@@ -60,6 +61,28 @@ jobs:
         run: python -c "import usecase.voice_agent, usecase.call_summary, repository.agent_repository, infrastructure.factory"
       - name: Tests
         run: python -m unittest discover -s tests -t .
+
+  web:
+    name: Appli web (Next.js)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Installation des dépendances
+        run: npm ci
+      - name: Vérification TypeScript
+        run: npx tsc --noEmit
+      - name: Construction
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
 
   android:
     name: Appli Android (APK)
