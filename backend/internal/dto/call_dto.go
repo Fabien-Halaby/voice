@@ -30,6 +30,7 @@ type StartCallResponse struct {
 
 type CallResponse struct {
 	ID           string           `json:"id"`
+	Channel      string           `json:"channel"`
 	AgentID      string           `json:"agent_id"`
 	ClientID     string           `json:"client_id"`
 	CompanyID    string           `json:"company_id"`
@@ -65,8 +66,13 @@ type PaginatedCallsResponse struct {
 }
 
 func ToCallResponse(c *domain.Call) *CallResponse {
+	channel := c.Channel
+	if channel == "" {
+		channel = domain.ChannelVoice
+	}
 	return &CallResponse{
 		ID:           c.ID,
+		Channel:      channel,
 		AgentID:      c.AgentID,
 		ClientID:     c.ClientID,
 		CompanyID:    c.CompanyID,

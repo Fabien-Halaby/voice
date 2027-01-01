@@ -47,13 +47,15 @@ func (h *CallHandler) StartByCompany(c *gin.Context) {
 
 	var req struct {
 		CompanyID string `json:"company_id" binding:"required"`
+		// "voice" (par défaut) ou "chat" pour une discussion écrite
+		Channel string `json:"channel"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Une erreur se produite: " + err.Error()})
 		return
 	}
 
-	output, err := h.callUC.StartByCompany(req.CompanyID, clientID)
+	output, err := h.callUC.StartByCompany(req.CompanyID, clientID, req.Channel)
 	if err != nil {
 		log.Printf("Error starting call: %v", err)
 		writeStartError(c, err)

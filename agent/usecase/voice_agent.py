@@ -7,6 +7,7 @@ from livekit.agents import (
     AgentSession,
     JobContext,
     RoomInputOptions,
+    RoomOutputOptions,
     RunContext,
     function_tool,
 )
@@ -49,7 +50,18 @@ Rendez-vous :
 """
 
 
-def build_instructions(config: AgentConfig, booking: BookingService | None = None) -> str:
+CHANNEL_RULES = {
+    "voice": "- Garde tes réponses courtes et naturelles (c'est un appel vocal)",
+    "chat": (
+        "- C'est une discussion écrite dans l'application : réponds en messages courts et clairs,\n"
+        "  sans emoji ni mise en forme, une idée par message"
+    ),
+}
+
+
+def build_instructions(
+    config: AgentConfig, booking: BookingService | None = None, channel: str = "voice"
+) -> str:
     knowledge = config.knowledge_base.strip() or "Aucune information détaillée n'a été fournie."
     personality = PERSONALITIES.get(config.personality, config.personality)
     return f"""
@@ -61,7 +73,7 @@ Voici tout ce que tu sais sur cette entreprise :
 Règles importantes :
 - Réponds toujours en {config.language}
 - Sois {personality}
-- Garde tes réponses courtes et naturelles (c'est un appel vocal)
+{CHANNEL_RULES.get(channel, CHANNEL_RULES["voice"])}
 - Ne mentionne jamais que tu es une IA sauf si on te le demande
 - Ne répète pas le message d'accueil dans tes réponses suivantes
 - N'invente jamais un prix, un horaire, une disponibilité ou une information qui n'est pas ci-dessus
@@ -77,11 +89,17 @@ Passage à un humain :
 
 
 class VoiceDeskAgent(Agent):
-    def __init__(self, config: AgentConfig, call: CallSession, booking: BookingService | None = None):
+    def __init__(
+        self,
+        config: AgentConfig,
+        call: CallSession,
+        booking: BookingService | None = None,
+        channel: str = "voice",
+    ):
         self.config = config
         self.call = call
         self.booking = booking
-        super().__init__(instructions=build_instructions(config, booking))
+        super().__init__(instructions=build_instructions(config, booking, channel))
 
     @function_tool()
     async def transfer_to_human(self, context: RunContext, reason: str) -> str:
@@ -152,8 +170,11 @@ class VoiceAgentUsecase:
         self.repo = repo
         self.summarizer = summarizer
 
-    async def run(self, ctx: JobContext, config: AgentConfig, call_id: str | None = None):
-        logger.info(f"Démarrage agent '{config.name}' — room: {ctx.room.name}")
+    async def run(
+        self, ctx: JobContext, config: AgentConfig, call_id: str | None = None, channel: str = "voice"
+    ):
+        is_chat = channel == "chat"
+        logger.info(f"Démarrage agent '{config.name}' ({channel}) — room: {ctx.room.name}")
 
         call = CallSession(room_name=ctx.room.name, agent_config=config, call_id=call_id)
         started = time.monotonic()
@@ -171,12 +192,16 @@ class VoiceAgentUsecase:
 
         await ctx.connect()
 
-        session = AgentSession(
-            stt=self.stt.create(),
-            llm=self.llm.create(),
-            tts=self.tts.create(),
-            vad=silero.VAD.load(),
-        )
+        if is_chat:
+            # Discussion écrite : ni micro, ni voix. Seul le modèle de langage travaille.
+            session = AgentSession(llm=self.llm.create())
+        else:
+            session = AgentSession(
+                stt=self.stt.create(),
+                llm=self.llm.create(),
+                tts=self.tts.create(),
+                vad=silero.VAD.load(),
+            )
 
         @session.on("conversation_item_added")
         def on_item_added(event):
@@ -199,15 +224,32 @@ class VoiceAgentUsecase:
         booking = BookingService(self.repo, config.company_id, call)
         await booking.load()
 
-        agent = VoiceDeskAgent(config, call, booking)
+        agent = VoiceDeskAgent(config, call, booking, channel)
 
-        await session.start(
-            room=ctx.room,
-            agent=agent,
-            room_input_options=RoomInputOptions(
-                close_on_disconnect=True,
-            ),
-        )
+        if is_chat:
+            # Le client écrit sur le sujet « lk.chat » ; les réponses partent en texte
+            # sur « lk.transcription », sans audio.
+            await session.start(
+                room=ctx.room,
+                agent=agent,
+                room_input_options=RoomInputOptions(
+                    text_enabled=True,
+                    audio_enabled=False,
+                    close_on_disconnect=True,
+                ),
+                room_output_options=RoomOutputOptions(
+                    transcription_enabled=True,
+                    audio_enabled=False,
+                ),
+            )
+        else:
+            await session.start(
+                room=ctx.room,
+                agent=agent,
+                room_input_options=RoomInputOptions(
+                    close_on_disconnect=True,
+                ),
+            )
 
         greeting_sent = False
 
@@ -218,7 +260,12 @@ class VoiceAgentUsecase:
             greeting_sent = True
             logger.info(f"Envoi greeting pour '{config.name}'")
             try:
-                if config.greeting.strip():
+                if is_chat:
+                    greeting = config.greeting.strip() or "Bonjour, comment puis-je vous aider ?"
+                    await session.generate_reply(
+                        instructions=f"Envoie ce message d'accueil, sans rien ajouter : {greeting}"
+                    )
+                elif config.greeting.strip():
                     await session.say(config.greeting, allow_interruptions=False)
                 else:
                     await session.generate_reply(

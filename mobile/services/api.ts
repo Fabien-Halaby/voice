@@ -89,8 +89,8 @@ export const callAPI = {
     const res = await api.post('/call/start', { agent_id: agentId });
     return res.data;
   },
-  async startByCompany(companyID: string): Promise<StartCallResponse> {
-    const res = await api.post('/call/start-by-company', { company_id: companyID });
+  async startByCompany(companyID: string, channel: 'voice' | 'chat' = 'voice'): Promise<StartCallResponse> {
+    const res = await api.post('/call/start-by-company', { company_id: companyID, channel });
     return res.data;
   },
   async end(callId: string, data?: {

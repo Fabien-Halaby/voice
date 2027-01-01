@@ -84,7 +84,7 @@ export default function CallDetail() {
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
           <Ionicons name="arrow-back" size={22} color={COLORS.text} />
         </TouchableOpacity>
-        <Text style={styles.title}>Détail de l'appel</Text>
+        <Text style={styles.title}>{call.channel === 'chat' ? 'Détail de la discussion' : "Détail de l'appel"}</Text>
       </View>
 
       {/* Info principale */}

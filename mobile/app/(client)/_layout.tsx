@@ -101,6 +101,7 @@ export default function ClientLayout() {
         {/* Cachés */}
         <Tabs.Screen name="agent/[slug]" options={{ href: null }} />
         <Tabs.Screen name="call/[id]" options={{ href: null }} />
+        <Tabs.Screen name="chat/[id]" options={{ href: null, tabBarStyle: { display: 'none' } }} />
       </Tabs>
     </SafeAreaView>
   );

@@ -45,6 +45,15 @@ type EndCallInput struct {
 }
 
 func (u *CallUsecase) Start(agentID, clientID string) (*StartCallOutput, error) {
+	return u.StartOnChannel(agentID, clientID, domain.ChannelVoice)
+}
+
+// StartOnChannel démarre un appel vocal (« voice ») ou une discussion écrite
+// (« chat »). Les deux passent par une room LiveKit et le même agent.
+func (u *CallUsecase) StartOnChannel(agentID, clientID, channel string) (*StartCallOutput, error) {
+	if channel != domain.ChannelChat {
+		channel = domain.ChannelVoice
+	}
 	agent, err := u.agentRepo.FindByID(agentID)
 	if err != nil {
 		return nil, domain.ErrNotFound
@@ -53,7 +62,11 @@ func (u *CallUsecase) Start(agentID, clientID string) (*StartCallOutput, error) 
 		return nil, domain.ErrNotFound
 	}
 
-	roomName := fmt.Sprintf("call-%s", uuid.New().String())
+	prefix := "call"
+	if channel == domain.ChannelChat {
+		prefix = "chat"
+	}
+	roomName := fmt.Sprintf("%s-%s", prefix, uuid.New().String())
 
 	if err := u.livekitSvc.CreateRoom(roomName); err != nil {
 		log.Printf("CreateRoom %s: %v", roomName, err)
@@ -73,6 +86,7 @@ func (u *CallUsecase) Start(agentID, clientID string) (*StartCallOutput, error) 
 		CompanyID:   agent.CompanyID,
 		LiveKitRoom: roomName,
 		StartedAt:   time.Now(),
+		Channel:     channel,
 	}
 
 	created, err := u.callRepo.Create(call)
@@ -172,10 +186,10 @@ func (u *CallUsecase) MarkNotificationRead(id, companyID string) error {
 	return u.callRepo.MarkNotificationRead(id, companyID)
 }
 
-func (u *CallUsecase) StartByCompany(companyID, clientID string) (*StartCallOutput, error) {
+func (u *CallUsecase) StartByCompany(companyID, clientID, channel string) (*StartCallOutput, error) {
 	agent, err := u.agentRepo.FindByCompanyID(companyID)
 	if err != nil {
 		return nil, domain.ErrNotFound
 	}
-	return u.Start(agent.ID, clientID)
+	return u.StartOnChannel(agent.ID, clientID, channel)
 }
